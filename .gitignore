@@ -1,5 +1,32 @@
+<<<<<<< HEAD
 
 # NestJS Observe key pair
 .env
 
 /src/generated/prisma
+=======
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+.next/
+coverage/
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+*.log
+.idea/
+.vscode/
+
+kubeconfig
+*.secret.yaml
+
+.DS_Store
+Thumbs.db
+C:\TravelCloud\services\agency-service\.env
+>>>>>>> fc6b0106 (with the database connection)
