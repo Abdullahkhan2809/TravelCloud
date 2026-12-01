@@ -1,0 +1,56 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Agency{
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  slug String @unique
+  contactEmail String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships AgencyMemberShip[]
+}
+
+model User{
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  email String @unique
+  passwordHashed String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships AgencyMemberShip[]
+
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model AgencyMemberShip{
+  userId String  @db.Uuid
+  agencyId String @db.Uuid
+  role MembershipRole @default(MEMBER)
+  createdAt DateTime @default(now())
+  
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agency    Agency         @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  @@id([userId, agencyId])
+  @@index([agencyId])
+
+}

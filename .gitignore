@@ -1,10 +1,3 @@
-<<<<<<< HEAD
-
-# NestJS Observe key pair
-.env
-
-/src/generated/prisma
-=======
 .env
 .env.*
 !.env.example
@@ -13,6 +6,7 @@ node_modules/
 dist/
 .next/
 coverage/
+*.tsbuildinfo
 
 .venv/
 venv/
@@ -28,5 +22,5 @@ kubeconfig
 
 .DS_Store
 Thumbs.db
-C:\TravelCloud\services\agency-service\.env
->>>>>>> fc6b0106 (with the database connection)
+
+/src/generated/prisma
