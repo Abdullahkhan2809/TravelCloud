@@ -1,29 +1,50 @@
 import { PrismaService } from "../prisma/prisma.service.js";
-import { Injectable } from "@nestjs/common";
+import { Injectable , NotFoundException} from "@nestjs/common";
 import { CreateAgencyDto } from "./dto/create-agency.dto.js";
+import { UpdateAgencyDto } from "./dto/update-agency.dto.js";
 
 @Injectable()
 export class AgenciesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+  ) {}
 
-  async create(data: CreateAgencyDto) {
-    if (!data.contactEmail) {
-      throw new Error("contactEmail is required");
+  async getCurrentAgency(tenantId: string) {
+    const agency = await this.prisma.agency.findUnique({
+      where: {
+        id: tenantId,
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        contactEmail: true,
+        createdAt: true,
+      },
+    });
+
+    if (!agency) {
+      throw new NotFoundException('Agency not found');
     }
 
-    return this.prisma.agency.create({
-      data: {
-        ...data,
-        contactEmail: data.contactEmail,
-      },
-    });
+    return agency;
   }
 
-  async findAll() {
-    return this.prisma.agency.findMany({
-      orderBy: {
-        createdAt: 'desc',
+  async updateCurrentAgency(
+    tenantId: string,
+    data: UpdateAgencyDto,
+  ) {
+    const result = await this.prisma.agency.updateMany({
+      where: {
+        id: tenantId,
       },
+      data,
     });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Agency not found');
+    }
+
+    return this.getCurrentAgency(tenantId);
   }
 }
