@@ -1,6 +1,27 @@
-
-# NestJS Observe key pair
 .env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+*.log
+.idea/
+.vscode/
+
+kubeconfig
+*.secret.yaml
+
+.DS_Store
+Thumbs.db
 
 /src/generated/prisma
 node_modules/
