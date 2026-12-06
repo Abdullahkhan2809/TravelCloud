@@ -67,6 +67,7 @@ export class AuthService {
       const accessToken = await this.generateToken(
         result.user.id,
         result.agency.id,
+        result.membership.role,
       );
 
       return {
@@ -138,7 +139,8 @@ export class AuthService {
     const accessToken = await this.generateToken(
       user.id,
       membership.agencyId,
-      );
+      membership.role,
+    );
 
     return {
       message: 'Login successful',
@@ -160,10 +162,12 @@ export class AuthService {
   private async generateToken(
     userId: string,
     agencyId: string,
+    role: MembershipRole,
   ) {
     return this.jwtService.signAsync({
       sub: userId,
       tenantId: agencyId,
+      role,
     });
 }
 }
