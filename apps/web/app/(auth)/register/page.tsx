@@ -1,7 +1,5 @@
-export default function Page() {
-  return (
-    <main>
-      <h1>TravelCloud</h1>
-    </main>
-  );
+import AuthForm from "@/components/auth/AuthForm";
+
+export default function RegisterPage() {
+  return <AuthForm mode="register" />;
 }
