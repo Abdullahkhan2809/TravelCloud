@@ -29,7 +29,7 @@ export class BookingsService {
   ) {}
 
   async create(idempotencyKey: string, dto: CreateBookingDto) {
-    const existing = await this.prisma.booking.findUnique({
+    const existing = await this.prisma.db.booking.findUnique({
       where: { idempotencyKey },
     });
     if (existing) return this.replay(existing, dto);
@@ -40,7 +40,7 @@ export class BookingsService {
 
     let booking: Booking;
     try {
-      booking = await this.prisma.booking.create({
+      booking = await this.prisma.db.booking.create({
         data: {
           tenantId: pkg.tenantId,
           packageId: pkg.packageId,
@@ -58,7 +58,7 @@ export class BookingsService {
       await this.releaseQuietly(dto.packageId, dto.seats);
       // A concurrent retry with the same key won the race: return its booking.
       if (isUniqueViolation(error)) {
-        const winner = await this.prisma.booking.findUnique({
+        const winner = await this.prisma.db.booking.findUnique({
           where: { idempotencyKey },
         });
         if (winner) return this.replay(winner, dto);
@@ -72,21 +72,20 @@ export class BookingsService {
 
   list(tenantId: string, { page, limit, status }: ListBookingsDto) {
     const where: Prisma.BookingWhereInput = { tenantId, ...(status && { status }) };
-    return this.prisma
-      .$transaction([
-        this.prisma.booking.findMany({
-          where,
-          orderBy: { createdAt: 'desc' },
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
-        this.prisma.booking.count({ where }),
-      ])
-      .then(([items, total]) => ({ items, total, page, limit }));
+    // Two reads, not $transaction([...]): every db query already runs in its own RLS transaction.
+    return Promise.all([
+      this.prisma.db.booking.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.db.booking.count({ where }),
+    ]).then(([items, total]) => ({ items, total, page, limit }));
   }
 
   async findOne(tenantId: string, bookingId: string) {
-    const booking = await this.prisma.booking.findFirst({
+    const booking = await this.prisma.db.booking.findFirst({
       where: { id: bookingId, tenantId },
     });
     if (!booking) throw new NotFoundException('Booking not found');
@@ -122,7 +121,7 @@ export class BookingsService {
     action: keyof typeof ALLOWED_FROM,
     data: Prisma.BookingUpdateManyMutationInput,
   ) {
-    const { count } = await this.prisma.booking.updateMany({
+    const { count } = await this.prisma.db.booking.updateMany({
       where: { id: bookingId, tenantId, status: { in: ALLOWED_FROM[action] } },
       data,
     });
@@ -132,7 +131,7 @@ export class BookingsService {
         `Cannot ${action} a booking that is ${current.status}`,
       );
     }
-    return this.prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    return this.prisma.db.booking.findUniqueOrThrow({ where: { id: bookingId } });
   }
 
   private replay(existing: Booking, dto: CreateBookingDto) {

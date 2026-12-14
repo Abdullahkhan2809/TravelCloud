@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { RlsInternal } from '../prisma/rls.js';
 import { BookingsService } from './bookings.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
 import { ListBookingsDto } from './dto/list-bookings.dto.js';
@@ -25,8 +26,12 @@ const BookingId = () => Param('bookingId', new ParseUUIDPipe());
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
-  /** Public: customers book without an account. */
+  /**
+   * Public: customers book without an account. Runs as internal for RLS: the
+   * idempotency lookup spans tenants, and tenantId comes from package-service.
+   */
   @Post()
+  @RlsInternal()
   create(
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() dto: CreateBookingDto,

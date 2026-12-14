@@ -4,7 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
-describe('AppController (e2e)', () => {
+describe('agency-service (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
@@ -16,11 +16,12 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('GET /health/live', () => {
+    return request(app.getHttpServer()).get('/health/live').expect(200, { status: 'ok' });
+  });
+
+  it('GET /health/ready reports the database', () => {
+    return request(app.getHttpServer()).get('/health/ready').expect(200, { status: 'ok', database: 'up' });
   });
 
   afterEach(async () => {

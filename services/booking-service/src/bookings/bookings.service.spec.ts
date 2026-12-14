@@ -42,7 +42,7 @@ function setup() {
   };
   const events = { publish: vi.fn() };
   const service = new BookingsService(
-    prisma as unknown as PrismaService,
+    { db: prisma } as unknown as PrismaService,
     packages as unknown as PackageClient,
     events as unknown as BookingEventsPublisher,
   );

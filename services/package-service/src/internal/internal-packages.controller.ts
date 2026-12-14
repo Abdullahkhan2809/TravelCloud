@@ -10,10 +10,12 @@ import {
 import { PackagesService } from '../packages/packages.service.js';
 import { InternalApiKeyGuard } from './internal-api-key.guard.js';
 import { SeatsDto } from './seats.dto.js';
+import { RlsInternal } from '../prisma/rls.js';
 
 /** Not for browsers: only booking-service calls these, with the internal key. */
 @Controller('internal/packages')
 @UseGuards(InternalApiKeyGuard)
+@RlsInternal()
 export class InternalPackagesController {
   constructor(private readonly packages: PackagesService) {}
 

@@ -65,7 +65,7 @@ export class PackagesService {
   ) {
     const dates = tripDates(this.parseStartDate(startDate), fields.durationDays);
     try {
-      return await this.prisma.package.create({
+      return await this.prisma.db.package.create({
         data: {
           ...fields,
           ...dates,
@@ -104,7 +104,7 @@ export class PackagesService {
     ];
     if (tenantId) visibility.push({ tenantId });
 
-    const pkg = await this.prisma.package.findFirst({
+    const pkg = await this.prisma.db.package.findFirst({
       where: { id: packageId, OR: visibility },
     });
     if (!pkg) throw new NotFoundException('Package not found');
@@ -138,7 +138,7 @@ export class PackagesService {
   async reserveSeats(packageId: string, seats: number) {
     let count: number;
     try {
-      ({ count } = await this.prisma.package.updateMany({
+      ({ count } = await this.prisma.db.package.updateMany({
         where: {
           id: packageId,
           status: PackageStatus.PUBLISHED,
@@ -155,7 +155,7 @@ export class PackagesService {
     if (count === 0) {
       throw new NotFoundException('Package not found or not open for booking');
     }
-    const pkg = await this.prisma.package.findUniqueOrThrow({
+    const pkg = await this.prisma.db.package.findUniqueOrThrow({
       where: { id: packageId },
     });
     return {
@@ -171,7 +171,7 @@ export class PackagesService {
 
   /** Gives seats back after a cancellation or a failed booking insert. */
   async releaseSeats(packageId: string, seats: number) {
-    const { count } = await this.prisma.package.updateMany({
+    const { count } = await this.prisma.db.package.updateMany({
       where: { id: packageId, bookedSeats: { gte: seats } },
       data: { bookedSeats: { decrement: seats } },
     });
@@ -231,7 +231,7 @@ export class PackagesService {
   }
 
   async remove(tenantId: string, packageId: string) {
-    const { count } = await this.prisma.package.deleteMany({
+    const { count } = await this.prisma.db.package.deleteMany({
       where: { id: packageId, tenantId },
     });
     if (count === 0) throw new NotFoundException('Package not found');
@@ -244,7 +244,7 @@ export class PackagesService {
     data: Prisma.PackageUpdateManyMutationInput,
     guard: Prisma.PackageWhereInput = {},
   ) {
-    const { count } = await this.prisma.package.updateMany({
+    const { count } = await this.prisma.db.package.updateMany({
       where: { id: packageId, tenantId, ...guard },
       data,
     });
@@ -255,11 +255,11 @@ export class PackagesService {
         'Capacity cannot be lower than the seats already booked',
       );
     }
-    return this.prisma.package.findUniqueOrThrow({ where: { id: packageId } });
+    return this.prisma.db.package.findUniqueOrThrow({ where: { id: packageId } });
   }
 
   private async findOwned(tenantId: string, packageId: string) {
-    const pkg = await this.prisma.package.findFirst({
+    const pkg = await this.prisma.db.package.findFirst({
       where: { id: packageId, tenantId },
     });
     if (!pkg) throw new NotFoundException('Package not found');
@@ -278,14 +278,15 @@ export class PackagesService {
     where: Prisma.PackageWhereInput,
     { page, limit }: ListPackagesDto,
   ) {
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.package.findMany({
+    // Two reads, not $transaction([...]): every db query already runs in its own RLS transaction.
+    const [items, total] = await Promise.all([
+      this.prisma.db.package.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
-      this.prisma.package.count({ where }),
+      this.prisma.db.package.count({ where }),
     ]);
     return { items, total, page, limit };
   }

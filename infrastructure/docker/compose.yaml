@@ -1,0 +1,157 @@
+name: travelcloud-stack
+
+x-node-health: &node-health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 20s
+
+x-owner-db: &owner-db postgresql://travelcloud:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/travelcloud
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: travelcloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: travelcloud
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travelcloud -d travelcloud"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --- one-shot jobs: migrations run as the schema owner, then the app role gets its password ---
+  migrate-agency:
+    build: { context: ../../services/agency-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile, target: migrate }
+    environment:
+      DATABASE_URL: postgresql://travelcloud:${POSTGRES_PASSWORD}@postgres:5432/travelcloud?schema=public
+    depends_on: { postgres: { condition: service_healthy } }
+
+  migrate-package:
+    build: { context: ../../services/package-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile, target: migrate }
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://travelcloud:${POSTGRES_PASSWORD}@postgres:5432/travelcloud?schema=packages
+    depends_on: { postgres: { condition: service_healthy } }
+
+  # After migrate-package: both RLS migrations create the travelcloud_app role, so they must not race.
+  migrate-booking:
+    build: { context: ../../services/booking-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile, target: migrate }
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://travelcloud:${POSTGRES_PASSWORD}@postgres:5432/travelcloud?schema=bookings
+    depends_on: { migrate-package: { condition: service_completed_successfully } }
+
+  db-setup:
+    image: postgres:17-alpine
+    entrypoint: ["sh", "/scripts/setup-app-role.sh"]
+    environment:
+      ADMIN_DATABASE_URL: *owner-db
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set in .env}
+    volumes:
+      - ../../scripts/db:/scripts:ro
+    depends_on: { migrate-booking: { condition: service_completed_successfully } }
+
+  # --- services (not published to the host) ---
+  agency-service:
+    build: { context: ../../services/agency-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile }
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      # No RLS here (login looks agencies up by slug before a tenant is known), so it keeps the owner role.
+      DATABASE_URL: postgresql://travelcloud:${POSTGRES_PASSWORD}@postgres:5432/travelcloud?schema=public
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+    healthcheck:
+      <<: *node-health
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    depends_on: { migrate-agency: { condition: service_completed_successfully } }
+
+  package-service:
+    build: { context: ../../services/package-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile }
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://travelcloud_app:${APP_DB_PASSWORD}@postgres:5432/travelcloud?schema=packages
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set in .env}
+    healthcheck:
+      <<: *node-health
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    depends_on: { db-setup: { condition: service_completed_successfully } }
+
+  booking-service:
+    build: { context: ../../services/booking-service, dockerfile: ../../infrastructure/docker/nest.Dockerfile }
+    restart: unless-stopped
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgresql://travelcloud_app:${APP_DB_PASSWORD}@postgres:5432/travelcloud?schema=bookings
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      PACKAGE_SERVICE_URL: http://package-service:3002
+      REDIS_URL: redis://redis:6379
+    healthcheck:
+      <<: *node-health
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    depends_on:
+      db-setup: { condition: service_completed_successfully }
+      package-service: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  notification-worker:
+    build: ../../services/notification-service
+    restart: unless-stopped
+    environment: &notification-env
+      DATABASE_URL: *owner-db
+      REDIS_URL: redis://redis:6379/0
+      EMAIL_PROVIDER: console
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  notification-api:
+    build: ../../services/notification-service
+    restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3004"]
+    environment: *notification-env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3004/health/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  web:
+    build: ../../apps/web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Server-side package reads (read at runtime; the /api rewrites were fixed at build time).
+      PACKAGE_SERVICE_URL: http://package-service:3002
+    healthcheck:
+      <<: *node-health
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    depends_on:
+      agency-service: { condition: service_healthy }
+      package-service: { condition: service_healthy }
+      booking-service: { condition: service_healthy }
+
+volumes:
+  postgres_data:
+  redis_data:

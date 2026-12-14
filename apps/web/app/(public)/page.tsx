@@ -34,7 +34,7 @@ export default function LandingPage() {
     <main className="bg-cream">
       <Hero />
 
-      <section id="trips" className="mx-auto max-w-6xl scroll-mt-8 px-5 py-20 sm:px-8">
+      <section id="trips" className="mx-auto scroll-mt-8 px-5 py-20 sm:px-8">
         <SectionHead eyebrow="Open for booking" title="Discover unforgettable trips" link={{ href: "/packages", label: "See all trips" }} />
         <Suspense fallback={<TripsSkeleton />}>
           <Trips />

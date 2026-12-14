@@ -1,9 +1,10 @@
 import { clearSession, getSession } from "@/lib/auth/session";
 
+// Same-origin paths, proxied to the services by the rewrites in next.config.ts.
 export const API = {
-  agency: process.env.NEXT_PUBLIC_AGENCY_API ?? "http://localhost:3001",
-  packages: process.env.NEXT_PUBLIC_PACKAGE_API ?? "http://localhost:3002",
-  bookings: process.env.NEXT_PUBLIC_BOOKING_API ?? "http://localhost:3003",
+  agency: "/api/agency",
+  packages: "/api/packages",
+  bookings: "/api/bookings",
 };
 
 export class ApiError extends Error {

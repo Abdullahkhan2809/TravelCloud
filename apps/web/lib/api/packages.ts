@@ -2,7 +2,8 @@
 // which imports the browser-only session hook.
 import type { TravelPackage } from "@/types/package";
 
-const BASE = process.env.NEXT_PUBLIC_PACKAGE_API ?? "http://localhost:3002";
+// Server-side: calls the service directly (read at runtime, so Compose sets it).
+const BASE = process.env.PACKAGE_SERVICE_URL ?? "http://localhost:3002";
 
 export async function listPublished(params: { destination?: string; limit?: number; page?: number } = {}) {
   const q = new URLSearchParams({ limit: String(params.limit ?? 20), page: String(params.page ?? 1) });

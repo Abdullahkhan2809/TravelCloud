@@ -26,7 +26,7 @@ function setup() {
   };
   return {
     prisma,
-    service: new PackagesService(prisma as unknown as PrismaService),
+    service: new PackagesService({ db: prisma } as unknown as PrismaService),
   };
 }
 

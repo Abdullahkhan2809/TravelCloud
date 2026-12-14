@@ -1,5 +1,5 @@
 import { PrismaService } from "../prisma/prisma.service.js";
-import { Injectable , NotFoundException} from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { CreateAgencyDto } from "./dto/create-agency.dto.js";
 import { UpdateAgencyDto } from "./dto/update-agency.dto.js";
 
@@ -34,12 +34,14 @@ export class AgenciesService {
     tenantId: string,
     data: UpdateAgencyDto,
   ) {
-    const result = await this.prisma.agency.updateMany({
-      where: {
-        id: tenantId,
-      },
-      data,
-    });
+    const result = await this.prisma.agency
+      .updateMany({ where: { id: tenantId }, data })
+      .catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+          throw new ConflictException('Contact email is already used by another agency');
+        }
+        throw error;
+      });
 
     if (result.count === 0) {
       throw new NotFoundException('Agency not found');

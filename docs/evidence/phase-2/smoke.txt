@@ -1,0 +1,169 @@
+
+== start stack and wait for health checks
+ Container travelcloud-stack-booking-service-1 Running 
+ Container travelcloud-stack-package-service-1 Running 
+ Container travelcloud-stack-postgres-1 Running 
+ Container travelcloud-stack-redis-1 Running 
+ Container travelcloud-stack-agency-service-1 Running 
+ Container travelcloud-stack-notification-api-1 Running 
+ Container travelcloud-stack-web-1 Running 
+ Container travelcloud-stack-notification-worker-1 Running 
+ Container travelcloud-stack-redis-1 Waiting 
+ Container travelcloud-stack-postgres-1 Waiting 
+ Container travelcloud-stack-redis-1 Healthy 
+ Container travelcloud-stack-postgres-1 Healthy 
+ Container travelcloud-stack-migrate-package-1 Starting 
+ Container travelcloud-stack-migrate-agency-1 Starting 
+ Container travelcloud-stack-migrate-package-1 Started 
+ Container travelcloud-stack-migrate-package-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Started 
+ Container travelcloud-stack-migrate-agency-1 Waiting 
+ Container travelcloud-stack-migrate-package-1 Exited 
+ Container travelcloud-stack-migrate-booking-1 Starting 
+ Container travelcloud-stack-migrate-booking-1 Started 
+ Container travelcloud-stack-migrate-booking-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Exited 
+ Container travelcloud-stack-agency-service-1 Waiting 
+ Container travelcloud-stack-agency-service-1 Healthy 
+ Container travelcloud-stack-migrate-booking-1 Exited 
+ Container travelcloud-stack-db-setup-1 Starting 
+ Container travelcloud-stack-db-setup-1 Started 
+ Container travelcloud-stack-db-setup-1 Waiting 
+ Container travelcloud-stack-db-setup-1 Exited 
+ Container travelcloud-stack-package-service-1 Waiting 
+ Container travelcloud-stack-package-service-1 Healthy 
+ Container travelcloud-stack-booking-service-1 Waiting 
+ Container travelcloud-stack-booking-service-1 Healthy 
+ Container travelcloud-stack-redis-1 Waiting 
+ Container travelcloud-stack-agency-service-1 Waiting 
+ Container travelcloud-stack-web-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Waiting 
+ Container travelcloud-stack-migrate-package-1 Waiting 
+ Container travelcloud-stack-package-service-1 Waiting 
+ Container travelcloud-stack-notification-api-1 Waiting 
+ Container travelcloud-stack-migrate-booking-1 Waiting 
+ Container travelcloud-stack-notification-worker-1 Waiting 
+ Container travelcloud-stack-db-setup-1 Waiting 
+ Container travelcloud-stack-booking-service-1 Waiting 
+ Container travelcloud-stack-postgres-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Exited 
+ Container travelcloud-stack-migrate-package-1 Exited 
+ Container travelcloud-stack-migrate-booking-1 Exited 
+ Container travelcloud-stack-db-setup-1 Exited 
+ Container travelcloud-stack-package-service-1 Healthy 
+ Container travelcloud-stack-redis-1 Healthy 
+ Container travelcloud-stack-web-1 Healthy 
+ Container travelcloud-stack-agency-service-1 Healthy 
+ Container travelcloud-stack-postgres-1 Healthy 
+ Container travelcloud-stack-notification-api-1 Healthy 
+ Container travelcloud-stack-notification-worker-1 Healthy 
+ Container travelcloud-stack-booking-service-1 Healthy 
+SERVICE               STATE     STATUS
+agency-service        running   Up About a minute (healthy)
+booking-service       running   Up About a minute (healthy)
+db-setup              exited    Exited (0) 1 second ago
+migrate-agency        exited    Exited (0) 4 seconds ago
+migrate-booking       exited    Exited (0) 2 seconds ago
+migrate-package       exited    Exited (0) 4 seconds ago
+notification-api      running   Up About a minute (healthy)
+notification-worker   running   Up About a minute
+package-service       running   Up About a minute (healthy)
+postgres              running   Up About a minute (healthy)
+redis                 running   Up About a minute (healthy)
+web                   running   Up About a minute (healthy)
+
+== only the web app is published to the host
+ok: web 
+
+== web pages and API proxy respond
+200 /
+200 /packages
+200 /login
+200 /api/packages/health/ready
+200 /api/agency/health/ready
+200 /api/bookings/health/ready
+
+== booking flow and tenant isolation through the proxy
+✔ booking takes its tenant from the package, not the customer (833.3544ms)
+✔ tenant B cannot read, edit, publish or delete tenant A packages (90.1547ms)
+✔ package lists ignore a manipulated tenantId filter (20.054ms)
+✔ a tenantId in the create body is ignored (84.0559ms)
+✔ tenant B cannot see or change tenant A bookings (118.0287ms)
+✔ updating the current agency only touches the caller (31.3748ms)
+✔ a token with a forged tenantId is rejected (29.3967ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1578.7733
+
+== notification worker consumed the booking events
+sent notifications since test start: 2
+
+== PostgreSQL data survives a restart
+ Container travelcloud-stack-postgres-1 Restarting 
+ Container travelcloud-stack-postgres-1 Started 
+ Container travelcloud-stack-postgres-1 Running 
+ Container travelcloud-stack-web-1 Running 
+ Container travelcloud-stack-redis-1 Running 
+ Container travelcloud-stack-notification-api-1 Running 
+ Container travelcloud-stack-notification-worker-1 Running 
+ Container travelcloud-stack-package-service-1 Running 
+ Container travelcloud-stack-booking-service-1 Running 
+ Container travelcloud-stack-agency-service-1 Running 
+ Container travelcloud-stack-postgres-1 Waiting 
+ Container travelcloud-stack-redis-1 Waiting 
+ Container travelcloud-stack-redis-1 Healthy 
+ Container travelcloud-stack-postgres-1 Healthy 
+ Container travelcloud-stack-migrate-package-1 Starting 
+ Container travelcloud-stack-migrate-agency-1 Starting 
+ Container travelcloud-stack-migrate-package-1 Started 
+ Container travelcloud-stack-migrate-package-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Started 
+ Container travelcloud-stack-migrate-agency-1 Waiting 
+ Container travelcloud-stack-migrate-package-1 Exited 
+ Container travelcloud-stack-migrate-booking-1 Starting 
+ Container travelcloud-stack-migrate-agency-1 Exited 
+ Container travelcloud-stack-agency-service-1 Waiting 
+ Container travelcloud-stack-agency-service-1 Healthy 
+ Container travelcloud-stack-migrate-booking-1 Started 
+ Container travelcloud-stack-migrate-booking-1 Waiting 
+ Container travelcloud-stack-migrate-booking-1 Exited 
+ Container travelcloud-stack-db-setup-1 Starting 
+ Container travelcloud-stack-db-setup-1 Started 
+ Container travelcloud-stack-db-setup-1 Waiting 
+ Container travelcloud-stack-db-setup-1 Exited 
+ Container travelcloud-stack-package-service-1 Waiting 
+ Container travelcloud-stack-package-service-1 Healthy 
+ Container travelcloud-stack-booking-service-1 Waiting 
+ Container travelcloud-stack-booking-service-1 Healthy 
+ Container travelcloud-stack-web-1 Waiting 
+ Container travelcloud-stack-redis-1 Waiting 
+ Container travelcloud-stack-notification-api-1 Waiting 
+ Container travelcloud-stack-migrate-booking-1 Waiting 
+ Container travelcloud-stack-booking-service-1 Waiting 
+ Container travelcloud-stack-agency-service-1 Waiting 
+ Container travelcloud-stack-postgres-1 Waiting 
+ Container travelcloud-stack-migrate-agency-1 Waiting 
+ Container travelcloud-stack-notification-worker-1 Waiting 
+ Container travelcloud-stack-package-service-1 Waiting 
+ Container travelcloud-stack-db-setup-1 Waiting 
+ Container travelcloud-stack-migrate-package-1 Waiting 
+ Container travelcloud-stack-migrate-package-1 Exited 
+ Container travelcloud-stack-migrate-booking-1 Exited 
+ Container travelcloud-stack-migrate-agency-1 Exited 
+ Container travelcloud-stack-db-setup-1 Exited 
+ Container travelcloud-stack-agency-service-1 Healthy 
+ Container travelcloud-stack-postgres-1 Healthy 
+ Container travelcloud-stack-booking-service-1 Healthy 
+ Container travelcloud-stack-notification-worker-1 Healthy 
+ Container travelcloud-stack-redis-1 Healthy 
+ Container travelcloud-stack-package-service-1 Healthy 
+ Container travelcloud-stack-web-1 Healthy 
+ Container travelcloud-stack-notification-api-1 Healthy 
+agencies before=4 after=4
+
+SMOKE OK

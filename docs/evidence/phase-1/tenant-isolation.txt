@@ -1,0 +1,32 @@
+# 2026-12-12T21:48:08Z tenant isolation (API)
+✔ booking takes its tenant from the package, not the customer (1767.7707ms)
+✔ tenant B cannot read, edit, publish or delete tenant A packages (154.9866ms)
+✔ package lists ignore a manipulated tenantId filter (64.5819ms)
+✔ a tenantId in the create body is ignored (105.2339ms)
+✔ tenant B cannot see or change tenant A bookings (197.1708ms)
+✔ updating the current agency only touches the caller (31.7225ms)
+✔ a token with a forged tenantId is rejected (13.722ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2742.855
+
+# RLS (database)
+✔ the app role cannot bypass RLS (116.3116ms)
+✔ without a tenant only published packages and no bookings are visible (23.7051ms)
+✔ a tenant sees its own rows plus published packages, never another tenant drafts or bookings (14.3196ms)
+✔ a query that forgets its tenant filter still cannot touch another tenant (21.0135ms)
+✔ a tenant cannot write rows for another tenant (18.0118ms)
+✔ internal context (booking-service calls) spans tenants (7.9318ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 565.7336
