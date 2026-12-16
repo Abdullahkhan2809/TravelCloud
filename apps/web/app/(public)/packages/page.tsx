@@ -27,11 +27,11 @@ const DURATIONS: Record<string, [string, (d: number) => boolean]> = {
 
 export default function ExplorePage({ searchParams }: PageProps<"/packages">) {
   return (
-    <main className="min-h-screen bg-cream">
+    <main className="min-h-screen bg-paper">
       <Navbar />
       <div className="mx-auto max-w-6xl px-5 pt-8 sm:px-8">
         <p className="text-sm font-medium tracking-wide text-gold uppercase">Explore</p>
-        <h1 className="mt-2 text-4xl font-medium tracking-tight sm:text-5xl">Find your next trip</h1>
+        <h1 className="mt-2 text-5xl font-display tracking-tight sm:text-6xl">Find your next trip</h1>
         <Suspense fallback={<ResultsSkeleton />}>
           <Results searchParams={searchParams as Promise<Search>} />
         </Suspense>

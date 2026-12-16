@@ -19,6 +19,7 @@ export type TravelPackage = {
   capacity: number;
   bookedSeats: number;
   itinerary: ItineraryDay[];
+  coverImageUrl: string | null;
   price: string;
   currency: string;
   status: PackageStatus;

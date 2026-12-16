@@ -7,7 +7,20 @@
   --color-gold: #c9a64b;
   --color-gold-soft: #f3e3a8;
   --color-forest: #1f5d3a;
+  /* Customer side: open-sky palette (agency dashboard keeps the tokens above) */
+  --color-horizon: #3a76ad;
+  --color-horizon-deep: #234e78;
+  --color-sky-wash: #a9cbe6;
+  --color-paper: #f4f6f8;
+  --color-night: #0b0d10;
   --font-sans: var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument), Georgia, serif;
+  --animate-marquee: marquee 40s linear infinite;
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
 }
 
 body {

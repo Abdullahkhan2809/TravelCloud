@@ -40,6 +40,9 @@ model Package {
   // Day-by-day plan: [{ day, title, description?, location? }], sorted by day.
   itinerary Json @default("[]")
 
+  // Public https URL of the cover photo (Cloudinary today, Azure Blob later). Only the URL lives here.
+  coverImageUrl String?
+
   price    Decimal @db.Decimal(12, 2)
   currency String  @default("PKR") @db.VarChar(3)
 

@@ -9,7 +9,7 @@ import Card from "@/components/ui/Card";
 import StatusBadge from "@/components/bookings/StatusBadge";
 import { useApi } from "@/hooks/useApi";
 import { API, type Page } from "@/lib/api/client";
-import { coverGradient, money } from "@/lib/utils";
+import { cover, money } from "@/lib/utils";
 import type { Booking } from "@/types/booking";
 import type { TravelPackage } from "@/types/package";
 
@@ -137,7 +137,7 @@ export default function DashboardPage() {
                   <tr key={p.id}>
                     <td className="px-4 py-3">
                       <Link href={`/dashboard/packages/${p.id}/edit`} className="flex items-center gap-3 hover:underline">
-                        <span className="size-9 shrink-0 rounded-full" style={{ background: coverGradient(p.destination) }} />
+                        <span className="size-9 shrink-0 rounded-full" style={{ background: cover(p.destination, p.coverImageUrl) }} />
                         {p.title}
                       </Link>
                     </td>

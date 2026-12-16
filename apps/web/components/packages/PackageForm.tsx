@@ -6,7 +6,7 @@ import { MapPin, Plus, Trash2 } from "lucide-react";
 import StatusBadge from "@/components/bookings/StatusBadge";
 import ConfirmDialog from "@/components/ui/Modal";
 import { api, API } from "@/lib/api/client";
-import { coverGradient, money } from "@/lib/utils";
+import { cover, money } from "@/lib/utils";
 import type { TravelPackage } from "@/types/package";
 
 type Day = { title: string; description: string; location: string };
@@ -30,6 +30,7 @@ export default function PackageForm({ initial }: { initial?: TravelPackage }) {
     startDate: initial?.startDate.slice(0, 10) ?? "",
     capacity: String(initial?.capacity ?? 20),
     description: initial?.description ?? "",
+    coverImageUrl: initial?.coverImageUrl ?? "",
   });
   const [days, setDays] = useState<Day[]>(
     initial?.itinerary.map((d) => ({ title: d.title, description: d.description ?? "", location: d.location ?? "" })) ?? [],
@@ -72,6 +73,8 @@ export default function PackageForm({ initial }: { initial?: TravelPackage }) {
       slug: f.slug,
       destination: f.destination.trim(),
       description: f.description.trim(),
+      // Empty clears the cover.
+      coverImageUrl: f.coverImageUrl.trim() || null,
       price: Number(f.price),
       currency: f.currency.toUpperCase(),
       durationDays,
@@ -96,10 +99,10 @@ export default function PackageForm({ initial }: { initial?: TravelPackage }) {
 
   return (
     <form onSubmit={onSubmit} className="grid gap-5 rounded-[2rem] bg-white/60 p-5 backdrop-blur lg:grid-cols-[0.9fr_1.1fr_1.1fr]">
-      {/* Cover preview: packages have no images yet */}
+      {/* Cover preview */}
       <div
         className="flex min-h-80 flex-col justify-between rounded-[1.75rem] p-6 text-white"
-        style={{ background: coverGradient(f.destination || "earthcon") }}
+        style={{ background: cover(f.destination || "earthcon", f.coverImageUrl) }}
       >
         {initial ? <StatusBadge status={initial.status} /> : <span />}
         <div>
@@ -138,6 +141,9 @@ export default function PackageForm({ initial }: { initial?: TravelPackage }) {
         </Field>
         <Field label="Destination">
           <input required value={f.destination} onChange={set("destination")} className={field} />
+        </Field>
+        <Field label="Cover image URL (optional)">
+          <input type="url" pattern="https://.*" title="An https:// image link" placeholder="https://res.cloudinary.com/..." value={f.coverImageUrl} onChange={set("coverImageUrl")} className={field} />
         </Field>
         <div className="grid grid-cols-[1fr_6rem] gap-3">
           <Field label="Pricing per Person">

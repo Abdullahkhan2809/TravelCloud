@@ -8,10 +8,10 @@ export const metadata = { title: "My bookings · EarthCon" };
 
 export default function MyAccountPage() {
   return (
-    <main className="min-h-screen bg-cream">
+    <main className="min-h-screen bg-paper">
       <Navbar />
       <div className="mx-auto max-w-3xl px-5 pt-8 sm:px-8">
-        <h1 className="text-4xl font-medium tracking-tight">My bookings</h1>
+        <h1 className="text-5xl font-display tracking-tight">My bookings</h1>
         <p className="mt-2 text-ink/70">You don&apos;t need an account to book. Every booking is confirmed by email.</p>
         <div className="mt-8">
           <NotAvailable title="Traveller accounts are coming">

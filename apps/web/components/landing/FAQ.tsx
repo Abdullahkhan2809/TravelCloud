@@ -1,0 +1,49 @@
+const QUESTIONS = [
+  {
+    q: 'Who runs the trips?',
+    a: "Each trip is run by an independent travel agency on EarthCon. The agency's name is shown on every package.",
+  },
+  {
+    q: 'How do I know my booking is confirmed?',
+    a: 'Your booking starts as pending. You get an email as soon as the agency confirms it.',
+  },
+  {
+    q: 'Can I cancel a booking?',
+    a: 'Yes. Contact the agency, or cancel from your bookings page before the trip starts.',
+  },
+  {
+    q: 'I run a travel agency. Can I list my trips?',
+    a: 'Yes. Create a free agency account, add your packages and publish them when they are ready.',
+  },
+];
+
+export default function FAQ() {
+  return (
+    <section
+      id="faq"
+      className="mx-auto max-w-6xl scroll-mt-8 px-5 py-24 sm:px-8"
+    >
+      <h2 className="text-center font-display text-5xl leading-none tracking-tight sm:text-7xl">
+        Travel questions,
+        <br />
+        answered
+      </h2>
+      <div className="mt-14 grid gap-3 md:grid-cols-2">
+        {QUESTIONS.map(({ q, a }) => (
+          <details key={q} className="group rounded-2xl bg-paper p-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+              {q}
+              <span
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-xl transition group-open:rotate-45"
+                aria-hidden
+              >
+                +
+              </span>
+            </summary>
+            <p className="mt-3 text-ink/70">{a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}

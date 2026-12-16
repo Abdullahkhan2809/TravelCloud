@@ -7,6 +7,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   Length,
   Matches,
   Max,
@@ -70,4 +71,10 @@ export class UpdatePackageDto {
   @ValidateNested({ each: true })
   @Type(() => ItineraryDayDto)
   itinerary?: ItineraryDayDto[];
+
+  /** Cover photo URL. https only; null clears it on update. */
+  @IsOptional()
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @Length(1, 2048)
+  coverImageUrl?: string | null;
 }

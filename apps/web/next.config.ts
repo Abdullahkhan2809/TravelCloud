@@ -20,7 +20,6 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
   // shortcut: landing photos hotlinked from Unsplash, self-host or move to our own storage before production
-  images: { remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

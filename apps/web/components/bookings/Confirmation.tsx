@@ -22,7 +22,7 @@ export default function Confirmation({ params }: { params: Promise<{ id: string 
         {booking === undefined ? null : booking === null ? (
           <div className="rounded-2xl bg-white p-8 text-center">
             <Mail className="mx-auto size-8 text-gold" aria-hidden />
-            <h1 className="mt-3 text-2xl font-medium">Check your email</h1>
+            <h1 className="mt-3 font-display text-4xl">Check your email</h1>
             <p className="mt-2 text-ink/70">
               Booking details are shown once, right after you book. Your confirmation email has everything, including reference <span className="font-mono text-sm">{id.slice(0, 8).toUpperCase()}</span>.
             </p>
@@ -32,7 +32,7 @@ export default function Confirmation({ params }: { params: Promise<{ id: string 
           <div className="overflow-hidden rounded-2xl bg-white">
             <div className="bg-forest p-8 text-cream">
               <CheckCircle2 className="size-10 text-gold-soft" aria-hidden />
-              <h1 className="mt-3 text-3xl font-medium">Booking received</h1>
+              <h1 className="mt-3 font-display text-4xl">Booking received</h1>
               <p className="mt-1 text-cream/80">Thanks, {booking.customerName.split(" ")[0]}. The agency will confirm your seats soon.</p>
             </div>
             <dl className="grid gap-4 p-8 sm:grid-cols-2">

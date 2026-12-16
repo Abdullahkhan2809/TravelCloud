@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Pencil } from "lucide-react";
 import StatusBadge from "@/components/bookings/StatusBadge";
-import { coverGradient, money } from "@/lib/utils";
+import { cover, money } from "@/lib/utils";
 import type { TravelPackage } from "@/types/package";
 
 export default function PackageCard({ pkg }: { pkg: TravelPackage }) {
@@ -9,7 +9,7 @@ export default function PackageCard({ pkg }: { pkg: TravelPackage }) {
   return (
     <article
       className="relative flex aspect-[4/4.3] flex-col justify-end overflow-hidden rounded-[1.75rem] text-white"
-      style={{ background: coverGradient(pkg.destination) }}
+      style={{ background: cover(pkg.destination, pkg.coverImageUrl) }}
     >
       <div className="absolute left-4 top-4">
         <StatusBadge status={pkg.status} />

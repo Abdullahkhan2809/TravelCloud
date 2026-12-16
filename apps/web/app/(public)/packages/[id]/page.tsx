@@ -8,11 +8,11 @@ import TripCard from "@/components/packages/TripCard";
 import { buttonClass } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/States";
 import { getPublished, listPublished } from "@/lib/api/packages";
-import { coverGradient, date, money } from "@/lib/utils";
+import { cover, date, money } from "@/lib/utils";
 
 export default function PackagePage({ params }: PageProps<"/packages/[id]">) {
   return (
-    <main className="min-h-screen bg-cream">
+    <main className="min-h-screen bg-paper">
       <Navbar />
       <Suspense fallback={<DetailSkeleton />}>
         <Detail params={params} />
@@ -40,12 +40,12 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
         <ArrowLeft className="size-4" aria-hidden /> All trips
       </Link>
 
-      <div className="mt-4 flex min-h-72 items-end rounded-[2rem] p-6 text-white sm:p-10" style={{ background: coverGradient(trip.destination) }}>
+      <div className="mt-4 flex min-h-72 items-end rounded-[2rem] p-6 text-white sm:p-10" style={{ background: cover(trip.destination, trip.coverImageUrl) }}>
         <div>
           <p className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-sm backdrop-blur">
             <MapPin className="size-4" aria-hidden /> {trip.destination}
           </p>
-          <h1 className="mt-3 text-4xl font-medium tracking-tight text-balance sm:text-6xl">{trip.title}</h1>
+          <h1 className="mt-3 text-5xl font-display tracking-tight text-balance sm:text-7xl">{trip.title}</h1>
         </div>
       </div>
 
@@ -61,13 +61,13 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
           </dl>
 
           <section>
-            <h2 className="text-2xl font-medium">About this trip</h2>
+            <h2 className="font-display text-4xl">About this trip</h2>
             <p className="mt-3 leading-relaxed whitespace-pre-line text-ink/80">{trip.description}</p>
           </section>
 
           {trip.itinerary.length > 0 && (
             <section>
-              <h2 className="text-2xl font-medium">Itinerary</h2>
+              <h2 className="font-display text-4xl">Itinerary</h2>
               <ol className="mt-4 space-y-0">
                 {trip.itinerary.map((d, i) => (
                   <li key={d.day} className="relative flex gap-4 pb-6">
@@ -117,7 +117,7 @@ async function Similar({ id, destination }: { id: string; destination: string })
   if (!others.length) return null;
   return (
     <section className="mt-16">
-      <h2 className="mb-6 text-2xl font-medium">You might also like</h2>
+      <h2 className="mb-6 font-display text-4xl">You might also like</h2>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {others.map((t) => <TripCard key={t.id} trip={t} />)}
       </div>
