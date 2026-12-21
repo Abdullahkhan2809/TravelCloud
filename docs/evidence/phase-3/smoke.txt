@@ -1,0 +1,63 @@
+
+== 1. every pod is Ready
+NAME         READY   STATUS    RESTARTS   AGE
+postgres-0   1/1     Running   0          14m
+redis-0      1/1     Running   0          14m
+NAME                                   READY   STATUS      RESTARTS   AGE
+agency-service-d776f7d44-fz867         1/1     Running     0          41s
+booking-service-7cbd5c4b9f-kdfbp       1/1     Running     0          41s
+db-migrate-n528v                       0/1     Completed   0          61s
+notification-api-855bf87d9f-7hgbb      1/1     Running     0          41s
+notification-worker-644f94c94f-b7648   1/1     Running     0          41s
+package-service-86c67ffcb4-7qdq8       1/1     Running     0          41s
+web-d9567ccd6-7rzk4                    1/1     Running     0          41s
+
+== 2. only the web app is reachable from outside the cluster
+exposed: web 
+
+== 3. pages and API respond
+200 /
+200 /packages
+200 /login
+200 /api/packages/health/ready
+200 /api/agency/health/ready
+200 /api/bookings/health/ready
+
+== 4. cluster DNS and service-to-service calls (from the booking pod)
+package-service -> 10.96.254.169
+postgres.data -> 10.244.0.15
+redis.data -> 10.244.0.14
+package-service 200
+
+== 5. booking flow, tenant isolation and notifications
+✔ booking takes its tenant from the package, not the customer (1177.4876ms)
+✔ tenant B cannot read, edit, publish or delete tenant A packages (106.3017ms)
+✔ package lists ignore a manipulated tenantId filter (78.0756ms)
+✔ a tenantId in the create body is ignored (69.929ms)
+✔ tenant B cannot see or change tenant A bookings (151.5676ms)
+✔ updating the current agency only touches the caller (75.366ms)
+✔ a token with a forged tenantId is rejected (36.5665ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2081.6857
+sent notifications since test start: 2
+
+== 6. database outage: unready pod leaves the Service, data survives the new pod
+package-service endpoint ready: true
+with PostgreSQL stopped:        false
+with PostgreSQL back:           true
+agencies before=2 after=2 (new postgres pod)
+
+== 7. rolling update of package-service drops no request
+Waiting for deployment "package-service" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "package-service" rollout to finish: 1 old replicas are pending termination...
+deployment "package-service" successfully rolled out
+requests=51 failed=0
+     52 200
+
+K8S SMOKE OK

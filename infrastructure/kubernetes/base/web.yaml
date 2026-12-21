@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata: { name: web, namespace: travelcloud }
+spec:
+  selector: { app: web }
+  ports: [{ port: 3000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: travelcloud }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: web
+          image: travelcloud-web:dev
+          ports: [{ containerPort: 3000 }]
+          env:
+            - name: PACKAGE_SERVICE_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: PACKAGE_SERVICE_URL } }
+          readinessProbe: { httpGet: { path: /login, port: 3000 }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 2 }
+          livenessProbe: { httpGet: { path: /login, port: 3000 }, initialDelaySeconds: 20, periodSeconds: 15, timeoutSeconds: 5 }
+          # Keep serving while the endpoint removal reaches kube-proxy, then get SIGTERM.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: "1", memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }

@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Secrets come from the overlay: postgres-credentials (both namespaces) and app-secrets.
+resources:
+  - namespaces.yaml
+  - postgres.yaml
+  - redis.yaml
+  - migrations.yaml
+  - agency-service.yaml
+  - package-service.yaml
+  - booking-service.yaml
+  - notification.yaml
+  - web.yaml
+configMapGenerator:
+  - name: app-config
+    namespace: travelcloud
+    literals:
+      - PACKAGE_SERVICE_URL=http://package-service:3002
+      - REDIS_URL=redis://redis.data:6379/0
+      - EMAIL_PROVIDER=console

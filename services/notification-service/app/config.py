@@ -1,9 +1,11 @@
 import os
 import socket
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# The service's own .env, whatever the working directory; real env vars still win.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 # Plain libpq URL (no Prisma-style ?schema=); tables live in the "notifications" schema.
 DATABASE_URL = os.environ["DATABASE_URL"]

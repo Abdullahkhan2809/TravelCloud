@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: Service
+metadata: { name: notification-api, namespace: travelcloud }
+spec:
+  selector: { app: notification-api }
+  ports: [{ port: 3004 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification-api, namespace: travelcloud }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification-api } }
+  template:
+    metadata: { labels: { app: notification-api } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: notification-api
+          image: travelcloud-notification:dev
+          command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "3004"]
+          ports: [{ containerPort: 3004 }]
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql://travelcloud:$(POSTGRES_PASSWORD)@postgres.data:5432/travelcloud" }
+            - name: REDIS_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: REDIS_URL } }
+            - name: EMAIL_PROVIDER
+              valueFrom: { configMapKeyRef: { name: app-config, key: EMAIL_PROVIDER } }
+          readinessProbe: { httpGet: { path: /health/ready, port: 3004 }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 2 }
+          livenessProbe: { httpGet: { path: /health/live, port: 3004 }, initialDelaySeconds: 20, periodSeconds: 15, timeoutSeconds: 5 }
+          # Keep serving while the endpoint removal reaches kube-proxy, then get SIGTERM.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: "1", memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+# Queue consumer: no HTTP port, so no probes. It exits on a fatal error and Kubernetes restarts it;
+# events it had not acknowledged are delivered again.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: notification-worker, namespace: travelcloud }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification-worker } }
+  template:
+    metadata: { labels: { app: notification-worker } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: notification-worker
+          image: travelcloud-notification:dev
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql://travelcloud:$(POSTGRES_PASSWORD)@postgres.data:5432/travelcloud" }
+            - name: REDIS_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: REDIS_URL } }
+            - name: EMAIL_PROVIDER
+              valueFrom: { configMapKeyRef: { name: app-config, key: EMAIL_PROVIDER } }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: "1", memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }

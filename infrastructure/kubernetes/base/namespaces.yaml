@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: travelcloud }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: data }
