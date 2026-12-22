@@ -19,7 +19,6 @@ const nextConfig: NextConfig = {
     // instant-navigation validation flags every one of them; validate only opted-in segments.
     instantInsights: { validationLevel: "manual-warning" },
   },
-  // shortcut: landing photos hotlinked from Unsplash, self-host or move to our own storage before production
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
