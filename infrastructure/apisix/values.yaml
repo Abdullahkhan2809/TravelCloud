@@ -1,0 +1,47 @@
+# Values for the official chart: helm upgrade --install apisix apisix/apisix --version 3.1.0 (APISIX 3.21.0)
+# Repo: https://apache.github.io/apisix-helm-chart. scripts/k8s-up.sh installs it into namespace apisix.
+
+# The one entry point from the host: kind maps NodePort 30080 to localhost:8080.
+service:
+  type: NodePort
+  http:
+    nodePort: 30080
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: "1", memory: 512Mi }
+
+apisix:
+  # Hide the APISIX version in the Server header.
+  enableServerTokens: false
+  deployment:
+    mode: traditional
+    role_traditional:
+      config_provider: etcd # routes live in etcd and survive APISIX restarts
+  admin:
+    # ClusterIP only: never reachable from localhost:8080. The admin key is left empty so the
+    # chart generates one into the Secret apisix-admin-credentials (kept across upgrades).
+    type: ClusterIP
+    enable_admin_ui: false
+    allow:
+      # The kind pod network, so the apisix-routes Job can call the Admin API.
+      ipList: [10.244.0.0/16]
+  # Access log goes to stdout (the chart default): kubectl logs -n apisix deploy/apisix
+  # Only the plugins routes.sh uses. skywalking is off in APISIX's default list, so the list is explicit.
+  plugins: [proxy-rewrite, forward-auth, limit-count, fault-injection, skywalking]
+  pluginAttrs:
+    skywalking:
+      service_name: apisix
+      service_instance_name: $hostname
+      endpoint_addr: http://skywalking-skywalking-helm-oap.observability:12800
+      report_interval: 3
+
+etcd:
+  enabled: true
+  # shortcut: one etcd member, fine for kind; use 3 (the chart default) or external etcd on AKS.
+  replicaCount: 1
+  persistence:
+    size: 1Gi
+  auth:
+    rbac:
+      create: true # root password generated into a Secret; APISIX reads it from there

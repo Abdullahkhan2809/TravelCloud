@@ -1,0 +1,24 @@
+# Writes the routes into APISIX (and so into etcd). scripts/k8s-up.sh deletes and re-applies it.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: apisix-routes }
+spec:
+  backoffLimit: 6 # the Admin API may still be starting
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 100, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: routes
+          image: curlimages/curl:8.11.1
+          command: [sh, /config/routes.sh]
+          env:
+            - name: ADMIN_KEY
+              valueFrom: { secretKeyRef: { name: apisix-admin-credentials, key: admin } }
+          volumeMounts: [{ name: config, mountPath: /config }]
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { cpu: 200m, memory: 64Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+      volumes:
+        - name: config
+          configMap: { name: apisix-routes }

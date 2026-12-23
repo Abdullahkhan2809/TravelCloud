@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test for the kind deployment. Run scripts/k8s-up.sh first.
-# Goes through http://localhost:8080 like a browser. Step 6 stops PostgreSQL for a few seconds.
+# Goes through http://localhost:8080 (APISIX) like a browser. Step 6 stops PostgreSQL for a few seconds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WEB=${WEB_URL:-http://localhost:8080}
@@ -18,12 +18,12 @@ app wait --for=condition=Ready pod -l 'app,app!=db-migrate' --timeout=60s >/dev/
 k -n data wait --for=condition=Ready pod -l app --timeout=60s >/dev/null || fail "data pods"
 k -n data get pods; app get pods
 
-step "2. only the web app is reachable from outside the cluster"
+step "2. only the APISIX gateway is reachable from outside the cluster"
 exposed=$(k get svc -A -o jsonpath='{range .items[?(@.spec.type!="ClusterIP")]}{.metadata.name} {end}')
-echo "exposed: $exposed"; [ "$exposed" = "web " ] || fail "unexpected exposed services"
+echo "exposed: $exposed"; [ "$exposed" = "apisix-gateway " ] || fail "unexpected exposed services"
 
 step "3. pages and API respond"
-for path in / /packages /login /api/packages/health/ready /api/agency/health/ready /api/bookings/health/ready; do
+for path in / /packages /login '/api/v1/packages?limit=1'; do
   code=$(status "$WEB$path"); echo "$code $path"; [ "$code" = 200 ] || fail "$path"
 done
 
@@ -39,7 +39,7 @@ app exec deploy/booking-service -- node -e '
 
 step "5. booking flow, tenant isolation and notifications"
 since=$(sql "SELECT now()")
-AGENCY_API=$WEB/api/agency PACKAGE_API=$WEB/api/packages BOOKING_API=$WEB/api/bookings \
+AGENCY_API=$WEB/api/v1 PACKAGE_API=$WEB/api/v1 BOOKING_API=$WEB/api/v1 \
   node --test tests/tenant-isolation/api.test.mjs
 sent=0
 for _ in $(seq 1 15); do
@@ -71,7 +71,7 @@ echo "agencies before=$before after=$after (new postgres pod)"; [ "$before" -gt 
 step "7. rolling update of package-service drops no request"
 app wait --for=condition=Ready pod -l 'app,app!=db-migrate' --timeout=60s >/dev/null
 log=$(mktemp)
-( while :; do status "$WEB/api/packages/packages?limit=1"; echo; sleep 0.1; done ) > "$log" & poller=$!
+( while :; do status "$WEB/api/v1/packages?limit=1"; echo; sleep 0.1; done ) > "$log" & poller=$!
 trap 'kill $poller 2>/dev/null || true' EXIT
 app rollout restart deploy/package-service >/dev/null
 app rollout status deploy/package-service --timeout=90s

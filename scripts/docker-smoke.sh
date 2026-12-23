@@ -2,7 +2,7 @@
 # Smoke test for the Compose stack. From the repo root, after creating infrastructure/docker/.env:
 #   scripts/docker-smoke.sh            # uses images already built
 #   BUILD=1 scripts/docker-smoke.sh    # rebuild first
-# Goes through the web app only (http://localhost:3000/api/*), like the browser does.
+# Goes through the web app only (http://localhost:3000/api/v1/*), like the browser does.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DC=(docker compose -f infrastructure/docker/compose.yaml)
@@ -20,14 +20,14 @@ exposed=$("${DC[@]}" ps --format '{{.Service}} {{.Ports}}' | grep -- '->' | cut 
 echo "ok: $exposed"
 
 step "web pages and API proxy respond"
-for path in / /packages /login /api/packages/health/ready /api/agency/health/ready /api/bookings/health/ready; do
+for path in / /packages /login '/api/v1/packages?limit=1'; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "$WEB$path")
   echo "$code $path"; [ "$code" = 200 ] || exit 1
 done
 
 step "booking flow and tenant isolation through the proxy"
 since=$(sql "SELECT now()")
-AGENCY_API=$WEB/api/agency PACKAGE_API=$WEB/api/packages BOOKING_API=$WEB/api/bookings \
+AGENCY_API=$WEB/api/v1 PACKAGE_API=$WEB/api/v1 BOOKING_API=$WEB/api/v1 \
   node --test tests/tenant-isolation/api.test.mjs
 
 step "notification worker consumed the booking events"

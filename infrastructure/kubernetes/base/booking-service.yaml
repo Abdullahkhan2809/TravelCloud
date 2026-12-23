@@ -20,7 +20,9 @@ spec:
         - name: booking-service
           image: travelcloud-booking-service:dev
           ports: [{ containerPort: 3003 }]
+          envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
           env:
+            - { name: SW_AGENT_NAME, value: booking-service }
             - name: APP_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: app-secrets, key: APP_DB_PASSWORD } }
             - { name: DATABASE_URL, value: "postgresql://travelcloud_app:$(APP_DB_PASSWORD)@postgres.data:5432/travelcloud?schema=bookings" }

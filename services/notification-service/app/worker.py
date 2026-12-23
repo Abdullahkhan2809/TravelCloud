@@ -10,10 +10,16 @@ from app import config
 from app.consumers.booking_events import BookingEventsConsumer
 from app.repositories.notification_logs import NotificationLogRepository, apply_schema
 from app.services.notifier import build_provider
+from app.tracing import TraceIdFilter, start as start_tracing
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s trace=%(trace_id)s %(message)s"
+    )
+    for handler in logging.getLogger().handlers:
+        handler.addFilter(TraceIdFilter())
+    start_tracing()
     pool = await asyncpg.create_pool(config.DATABASE_URL)
     redis = Redis.from_url(config.REDIS_URL, decode_responses=True)
     try:

@@ -21,7 +21,9 @@ spec:
           image: travelcloud-notification:dev
           command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "3004"]
           ports: [{ containerPort: 3004 }]
+          envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
           env:
+            - { name: SW_AGENT_NAME, value: notification-service }
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
             - { name: DATABASE_URL, value: "postgresql://travelcloud:$(POSTGRES_PASSWORD)@postgres.data:5432/travelcloud" }
@@ -53,7 +55,9 @@ spec:
       containers:
         - name: notification-worker
           image: travelcloud-notification:dev
+          envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
           env:
+            - { name: SW_AGENT_NAME, value: notification-service }
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
             - { name: DATABASE_URL, value: "postgresql://travelcloud:$(POSTGRES_PASSWORD)@postgres.data:5432/travelcloud" }

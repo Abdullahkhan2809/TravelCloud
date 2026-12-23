@@ -18,3 +18,14 @@ configMapGenerator:
       - PACKAGE_SERVICE_URL=http://package-service:3002
       - REDIS_URL=redis://redis.data:6379/0
       - EMAIL_PROVIDER=console
+  # SkyWalking agents (Node and Python). Without SW_AGENT_COLLECTOR_BACKEND_SERVICES they stay off.
+  - name: tracing-config
+    namespace: travelcloud
+    literals:
+      - SW_AGENT_COLLECTOR_BACKEND_SERVICES=skywalking-skywalking-helm-oap.observability:11800
+      # Node agent matches "<METHOD>:<path>", Python agent the bare path.
+      - SW_TRACE_IGNORE_PATH=*:/health/**
+      - SW_AGENT_TRACE_IGNORE_PATH=/health/**
+      # No SQL parameters (customer data) and no log shipping (the console email provider logs emails).
+      - SW_SQL_TRACE_PARAMETERS=false
+      - SW_AGENT_LOG_REPORTER_ACTIVE=false

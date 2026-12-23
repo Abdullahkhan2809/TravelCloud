@@ -13,6 +13,7 @@ from redis.exceptions import ResponseError
 
 from app import config
 from app.services.notifier import render
+from app.tracing import consume_span
 
 logger = logging.getLogger("notification-service.consumer")
 
@@ -68,15 +69,16 @@ class BookingEventsConsumer:
         if fields is None:  # trimmed from the stream while pending
             await self.redis.xack(config.STREAM, config.CONSUMER_GROUP, message_id)
             return
-        try:
-            outcome = await self.handle(fields)
-        except Exception:
-            # e.g. database down: leave pending so it is reclaimed later.
-            logger.exception("error handling %s; will retry", message_id)
-            return
-        if outcome != "retry":
-            await self.redis.xack(config.STREAM, config.CONSUMER_GROUP, message_id)
-        logger.info("%s -> %s", message_id, outcome)
+        with consume_span(config.STREAM, fields):
+            try:
+                outcome = await self.handle(fields)
+            except Exception:
+                # e.g. database down: leave pending so it is reclaimed later.
+                logger.exception("error handling %s; will retry", message_id)
+                return
+            if outcome != "retry":
+                await self.redis.xack(config.STREAM, config.CONSUMER_GROUP, message_id)
+            logger.info("%s -> %s", message_id, outcome)
 
     async def dead_letter(self, fields: dict, reason: str) -> None:
         await self.redis.xadd(config.DEAD_LETTER_STREAM, {**fields, "error": reason})

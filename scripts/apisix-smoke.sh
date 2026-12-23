@@ -14,6 +14,8 @@ expect() {
   local got; got=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X "$method" "$@" "$url" || true)
   echo "$got $method ${url#"$GW"}"; [ "$got" = "$want" ] || fail "expected $want"
 }
+# Logs of the newest APISIX pod: after an upgrade the old one may still be terminating.
+apisix_logs() { k -n apisix logs "$(k -n apisix get pod -l app.kubernetes.io/name=apisix -o name --sort-by=.metadata.creationTimestamp | tail -1)" -c apisix "$@"; }
 json() { curl -s -m 10 -H 'Content-Type: application/json' "$@"; }
 
 step "1. each route reaches its service"
@@ -39,8 +41,11 @@ expect 401 GET "$API/agencies/current"
 expect 401 GET "$API/bookings"
 expect 401 POST "$API/packages" -H 'Content-Type: application/json' -d '{}'
 expect 401 GET "$API/packages/mine" -H 'Authorization: Bearer not-a-token'
-echo "gateway rejections (forward-auth) in the access log:"
-k -n apisix logs deploy/apisix --since=1m | grep ' 401 ' | grep -c '/api/v1/' || fail "no 401 in the APISIX access log"
+# Rejected at the gateway: 401 with no upstream address ("- - -"), so the request never reached a service.
+# --tail, not --since: the kind node's clock can lag the log timestamps.
+sleep 4 # APISIX buffers the access log and writes it every 3s (flush=3 in nginx.conf)
+echo "requests rejected by forward-auth at the gateway (recent access log):"
+apisix_logs --tail=100 | grep '/api/v1/' | grep -c '" 401 [0-9]* [0-9.]* "-" "[^"]*" - - -' || fail "no gateway 401 in the APISIX access log"
 
 step "4. the Admin API is private"
 expect 404 GET "$GW/apisix/admin/routes"
@@ -65,6 +70,6 @@ done | sort | uniq -c)
 echo "$codes"; grep -q ' 429$' <<<"$codes" || fail "no 429"
 
 step "access log sample"
-k -n apisix logs deploy/apisix --since=2m | grep '/api/v1/' | tail -3
+apisix_logs --tail=50 | grep '/api/v1/' | tail -3
 
 printf '\nAPISIX SMOKE OK\n'

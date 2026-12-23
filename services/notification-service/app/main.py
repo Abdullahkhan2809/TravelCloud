@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
-from app import config
+from app import config, tracing
 
 
 @asynccontextmanager
@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
     await app.state.pool.close()
 
 
+tracing.start()  # patches FastAPI and asyncpg when SW_AGENT_COLLECTOR_BACKEND_SERVICES is set
 app = FastAPI(title="notification-service", lifespan=lifespan)
 
 

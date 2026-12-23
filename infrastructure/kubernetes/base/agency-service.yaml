@@ -20,7 +20,9 @@ spec:
         - name: agency-service
           image: travelcloud-agency-service:dev
           ports: [{ containerPort: 3001 }]
+          envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
           env:
+            - { name: SW_AGENT_NAME, value: agency-service }
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
             # No RLS in this schema (login looks agencies up before a tenant is known), so it uses the owner role.

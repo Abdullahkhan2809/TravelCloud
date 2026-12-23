@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import type { Booking } from '../generated/prisma/client.js';
+import { traced } from '../tracing.js';
 
 export type BookingEventType =
   | 'booking.created'
@@ -46,8 +47,13 @@ export class BookingEventsPublisher implements OnModuleDestroy {
       },
     };
     try {
-      await this.redis.xadd(
-        this.stream, 'MAXLEN', '~', '100000', '*', 'event', JSON.stringify(event),
+      const { host, port } = this.redis.options;
+      // Trace headers ride along as extra stream fields, so the worker continues this trace.
+      await traced(`redis/${this.stream}`, `${host}:${port}`, 'redis', (trace) =>
+        this.redis.xadd(
+          this.stream, 'MAXLEN', '~', '100000', '*', 'event', JSON.stringify(event),
+          ...Object.entries(trace).flat(),
+        ),
       );
     } catch (error) {
       // shortcut: the booking is already committed, so a Redis outage drops the

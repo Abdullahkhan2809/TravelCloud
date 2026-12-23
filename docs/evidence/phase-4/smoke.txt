@@ -1,0 +1,46 @@
+
+== 1. each route reaches its service
+200 GET /api/v1/agencies/current
+200 GET /api/v1/packages?limit=1
+200 GET /api/v1/packages/mine?limit=1
+200 GET /api/v1/bookings?limit=1
+200 GET /login
+
+== 2. unknown and internal routes return 404
+404 GET /api/v1/nope
+404 GET /api/v1/health/ready
+404 POST /api/v1/internal/packages/00000000-0000-0000-0000-000000000000/reserve
+404 GET /api/packages/health/ready
+
+== 3. protected routes need a valid token
+401 GET /api/v1/agencies/current
+401 GET /api/v1/bookings
+401 POST /api/v1/packages
+401 GET /api/v1/packages/mine
+gateway rejections (forward-auth) in the access log:
+3
+
+== 4. the Admin API is private
+404 GET /apisix/admin/routes
+000 localhost:9180
+apisix-admin Service: ClusterIP
+
+== 5. routes survive an APISIX and etcd restart (read back from etcd, Job not re-run)
+Waiting for 1 pods to be ready...
+statefulset rolling update complete 1 pods at revision apisix-etcd-5fc59c4f7b...
+Waiting for deployment "apisix" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "apisix" rollout to finish: 1 old replicas are pending termination...
+deployment "apisix" successfully rolled out
+200 GET /api/v1/packages?limit=1
+200 GET /api/v1/agencies/current
+
+== 6. rate limit on login returns 429 after 20 requests a minute
+     21 400
+      4 429
+
+== access log sample
+10.244.0.1 - - [22/Dec/2026:18:00:54 +0000] localhost:8080 "GET /api/v1/packages?limit=1 HTTP/1.1" 200 41 0.019 "-" "curl/8.22.0" 10.96.254.169:3002 200 0.017 "http://localhost:8080/packages?limit=1"
+10.244.0.1 - - [22/Dec/2026:18:00:55 +0000] localhost:8080 "POST /api/v1/auth/login HTTP/1.1" 400 82 0.004 "-" "curl/8.22.0" 10.96.79.83:3001 400 0.001 "http://localhost:8080/auth/login"
+10.244.0.1 - - [22/Dec/2026:18:00:54 +0000] localhost:8080 "GET /api/v1/packages?limit=1 HTTP/1.1" 200 41 0.008 "-" "curl/8.22.0" 10.96.254.169:3002 200 0.006 "http://localhost:8080/packages?limit=1"
+
+APISIX SMOKE OK

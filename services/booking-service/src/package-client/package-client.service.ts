@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { traced } from '../tracing.js';
 
 export interface ReservedPackage {
   packageId: string;
@@ -49,18 +50,20 @@ export class PackageClient {
   }
 
   private async call(packageId: string, action: string, seats: number) {
+    // The operation name leaves out the package id, so SkyWalking groups the calls by endpoint.
+    const operation = `/internal/packages/{packageId}/${action}`;
     try {
-      return await fetch(
-        `${this.baseUrl}/internal/packages/${packageId}/${action}`,
-        {
+      return await traced(operation, new URL(this.baseUrl).host, 'http', (trace) =>
+        fetch(`${this.baseUrl}/internal/packages/${packageId}/${action}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-internal-api-key': this.apiKey,
+            ...trace,
           },
           body: JSON.stringify({ seats }),
           signal: AbortSignal.timeout(TIMEOUT_MS),
-        },
+        }),
       );
     } catch (error) {
       throw this.unavailable(String(error));

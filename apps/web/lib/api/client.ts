@@ -1,10 +1,11 @@
 import { clearSession, getSession } from "@/lib/auth/session";
 
-// Same-origin paths, proxied to the services by the rewrites in next.config.ts.
+// Same-origin /api/v1/<resource>/... paths. On Kubernetes APISIX routes them to the services;
+// elsewhere the rewrites in next.config.ts do. Every service uses the same prefix.
 export const API = {
-  agency: "/api/agency",
-  packages: "/api/packages",
-  bookings: "/api/bookings",
+  agency: "/api/v1",
+  packages: "/api/v1",
+  bookings: "/api/v1",
 };
 
 export class ApiError extends Error {

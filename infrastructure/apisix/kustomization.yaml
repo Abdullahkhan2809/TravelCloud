@@ -1,0 +1,7 @@
+# Gateway routes, applied after the Helm release: kubectl apply -k infrastructure/apisix
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: apisix
+resources: [routes-job.yaml]
+configMapGenerator:
+  - { name: apisix-routes, files: [routes.sh] }

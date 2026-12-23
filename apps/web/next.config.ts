@@ -1,16 +1,19 @@
 import type { NextConfig } from "next";
 
-// The browser calls same-origin /api/<service>/...; Next forwards to the service.
+// The browser calls same-origin /api/v1/<resource>/...; without APISIX (next dev, Compose) Next
+// forwards it to the service as /<resource>/.... On Kubernetes APISIX answers these paths first.
 // Rewrites are fixed at build time, so the Docker build passes the Compose DNS names.
-const service = (env: string, fallback: string) => `${process.env[env] ?? fallback}/:path*`;
+const to = (env: string, fallback: string, resource: string) =>
+  `${process.env[env] ?? fallback}/${resource}/:path*`;
 
 const nextConfig: NextConfig = {
   output: "standalone",
   async rewrites() {
     return [
-      { source: "/api/agency/:path*", destination: service("AGENCY_SERVICE_URL", "http://localhost:3001") },
-      { source: "/api/packages/:path*", destination: service("PACKAGE_SERVICE_URL", "http://localhost:3002") },
-      { source: "/api/bookings/:path*", destination: service("BOOKING_SERVICE_URL", "http://localhost:3003") },
+      { source: "/api/v1/auth/:path*", destination: to("AGENCY_SERVICE_URL", "http://localhost:3001", "auth") },
+      { source: "/api/v1/agencies/:path*", destination: to("AGENCY_SERVICE_URL", "http://localhost:3001", "agencies") },
+      { source: "/api/v1/packages/:path*", destination: to("PACKAGE_SERVICE_URL", "http://localhost:3002", "packages") },
+      { source: "/api/v1/bookings/:path*", destination: to("BOOKING_SERVICE_URL", "http://localhost:3003", "bookings") },
     ];
   },
   experimental: {

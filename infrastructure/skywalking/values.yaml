@@ -1,0 +1,46 @@
+# Values for the official chart: helm upgrade --install skywalking oci://registry-1.docker.io/apache/skywalking-helm
+#   --version 5.0.0 (OAP 11.0.0, Horizon UI 1.0.1, BanyanDB 0.11.3). scripts/k8s-up.sh installs it into "observability".
+# Images come from docker.io (not the chart's scarf.sh mirror) so k8s-up.sh can load them from local Docker.
+
+oap:
+  image: { repository: apache/skywalking-oap-server, tag: 11.0.0 }
+  storageType: banyandb
+  replicas: 1 # shortcut: one OAP for kind; use 2+ on AKS
+  javaOpts: -Xmx1g -Xms512m
+  resources:
+    requests: { cpu: 200m, memory: 1Gi }
+    limits: { cpu: "2", memory: 1536Mi }
+
+ui:
+  image: { repository: apache/skywalking-ui, tag: horizon-1.0.1 }
+  # Users (argon2id hash of a random password) come from this Secret; k8s-up.sh creates it.
+  envFromSecret: horizon-users
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+elasticsearch:
+  enabled: false
+
+banyandb:
+  enabled: true
+  image: { repository: docker.io/apache/skywalking-banyandb, tag: 0.11.3 }
+  standalone:
+    enabled: true
+    httpSvc:
+      type: ClusterIP # the subchart defaults to LoadBalancer, which would expose BanyanDB outside the cluster
+    resources: # this subchart takes key/value lists
+      requests: [{ key: cpu, value: 100m }, { key: memory, value: 256Mi }]
+      limits: [{ key: cpu, value: "1" }, { key: memory, value: 1Gi }]
+  cluster:
+    enabled: false
+  storage:
+    standalone:
+      enabled: true # keep traces across pod restarts
+      persistentVolumeClaims:
+        - mountTargets: [measure, stream, metadata, property, trace, schema-property]
+          claimName: standalone-data
+          size: 2Gi
+          accessModes: [ReadWriteOnce]
+          storageClass: null
+          volumeMode: Filesystem
