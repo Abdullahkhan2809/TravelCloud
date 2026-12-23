@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys TravelCloud, the APISIX gateway and SkyWalking to a local kind cluster: http://localhost:8080.
+# Deploys TravelCloud, Istio, the APISIX gateway and SkyWalking to a local kind cluster: http://localhost:8080.
 #   scripts/k8s-up.sh            # build images, load them, deploy
 #   SKIP_BUILD=1 scripts/k8s-up.sh   # reuse the :dev images already built
 # Safe to re-run: it updates the running deployment and keeps the database.
@@ -12,6 +12,8 @@ LOCAL=$K8S/overlays/local
 k() { kubectl --context kind-travelcloud "$@"; }
 step() { printf '\n== %s\n' "$1"; }
 IMAGES=(agency-service package-service booking-service migrate-agency migrate-package migrate-booking notification web)
+ISTIO_VERSION=1.32.2 # keep in step with infrastructure/istio/istio.yaml and scripts/istio-smoke.sh
+ISTIOCTL=.tools/istio-$ISTIO_VERSION/istioctl
 
 step "secrets"
 random() { node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"; }
@@ -45,7 +47,7 @@ kind load docker-image --name travelcloud $(printf 'travelcloud-%s:dev ' "${IMAG
 # curlimages/curl:latest is hardcoded by the SkyWalking chart (its wait-for-banyandb init container).
 PUBLIC=(postgres:17-alpine redis:7-alpine apache/apisix:3.21.0-ubuntu bitnamilegacy/etcd:latest busybox:1.28
   curlimages/curl:8.11.1 curlimages/curl:latest apache/skywalking-oap-server:11.0.0 apache/skywalking-ui:horizon-1.0.1
-  apache/skywalking-banyandb:0.11.3)
+  apache/skywalking-banyandb:0.11.3 istio/pilot:$ISTIO_VERSION istio/proxyv2:$ISTIO_VERSION)
 # Only the ones the node does not have yet: the SkyWalking images are large.
 missing=()
 for i in "${PUBLIC[@]}"; do
@@ -60,9 +62,34 @@ if [ ${#missing[@]} -gt 0 ]; then
   rm -r "$(dirname "$archive")"
 fi
 
+step "Istio $ISTIO_VERSION (istiod, sidecars in namespace travelcloud)"
+if [ ! -x "$ISTIOCTL" ]; then
+  # The official istioctl release, checked against its published sha256, kept in gitignored .tools/.
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) pkg=win-amd64.zip ;;
+    Darwin) pkg=osx-$(uname -m | sed 's/x86_64/amd64/').tar.gz ;;
+    *) pkg=linux-amd64.tar.gz ;;
+  esac
+  file=istioctl-$ISTIO_VERSION-$pkg
+  mkdir -p "$(dirname $ISTIOCTL)"
+  ( cd "$(dirname $ISTIOCTL)"
+    curl -sSfLO "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/$file"
+    curl -sSfLO "https://github.com/istio/istio/releases/download/$ISTIO_VERSION/$file.sha256"
+    sha256sum -c "$file.sha256"
+    case $file in *.zip) unzip -oq "$file" ;; *) tar -xzf "$file" ;; esac
+    rm "$file" "$file.sha256" )
+fi
+$ISTIOCTL install --context kind-travelcloud -y -f infrastructure/istio/istio.yaml
+
 step "apply manifests"
+# Phase 6 added "version" to package-service's selector, which Kubernetes cannot change in place:
+# replace the old Deployment once.
+if [ "$(k -n travelcloud get deploy package-service -o jsonpath='{.spec.selector.matchLabels.version}' 2>/dev/null)" = "" ]; then
+  k -n travelcloud delete deploy package-service --ignore-not-found
+fi
 k delete job db-migrate -n travelcloud --ignore-not-found
 k apply -k $LOCAL
+k apply -f infrastructure/istio/mesh.yaml
 
 step "wait for the databases and migrations"
 k rollout status statefulset/postgres -n data --timeout=180s

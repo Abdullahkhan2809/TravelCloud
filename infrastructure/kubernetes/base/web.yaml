@@ -3,7 +3,7 @@ kind: Service
 metadata: { name: web, namespace: travelcloud }
 spec:
   selector: { app: web }
-  ports: [{ port: 3000 }]
+  ports: [{ name: http, port: 3000 }]
 ---
 apiVersion: apps/v1
 kind: Deployment

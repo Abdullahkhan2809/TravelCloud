@@ -1,0 +1,59 @@
+
+== 1. istiod is ready and every app pod has an Envoy sidecar
+deployment "istiod" successfully rolled out
+sidecar  agency-service-58654f4545-mns45
+sidecar  booking-service-657d88c85b-72dwb
+sidecar  notification-api-fb57dd558-w4t9f
+sidecar  notification-worker-684984bd78-js68f
+sidecar  package-service-79499c77d7-dt2bt
+sidecar  package-service-v2-5b949fdcc-z57fc
+sidecar  web-8648544487-mdvh4
+sidecar  apisix-8476dff789-xsfkw
+
+== 2. istioctl: proxies in sync, no configuration problems
+NAME                                                 CLUSTER        ISTIOD                      VERSION     SUBSCRIBED TYPES
+agency-service-58654f4545-mns45.travelcloud          Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+apisix-8476dff789-xsfkw.apisix                       Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+booking-service-657d88c85b-72dwb.travelcloud         Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+notification-api-fb57dd558-w4t9f.travelcloud         Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+notification-worker-684984bd78-js68f.travelcloud     Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+package-service-79499c77d7-dt2bt.travelcloud         Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+package-service-v2-5b949fdcc-z57fc.travelcloud       Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+web-8648544487-mdvh4.travelcloud                     Kubernetes     istiod-5bc48656dc-4thpk     1.32.2      4 (CDS,LDS,EDS,RDS)
+
+
+== 3. mTLS is STRICT: mesh pods get through, a pod outside the mesh does not
+from booking-service (in mesh): 200
+from outside the mesh (plain text): 000
+DestinationRule: package-service for "package-service.travelcloud.svc.cluster.local"
+   Matching subsets: v1
+      (Non-matching subsets v2)
+VirtualService: package-service
+   Route to host "package-service.travelcloud.svc.cluster.local" subset "v1" with weight 90%
+   Route to host "package-service.travelcloud.svc.cluster.local" subset "v1" with weight 90%
+   Workload mTLS mode: STRICT
+
+== 4. v1 and v2 subsets select pods by their version label
+NAME                                 READY   STATUS    RESTARTS   AGE   VERSION
+package-service-79499c77d7-dt2bt     2/2     Running   0          72m   v1
+package-service-v2-5b949fdcc-z57fc   2/2     Running   0          72m   v2
+
+== 5. canary: about 90/10 through the gateway
+requests=400 { v1: 357, v2: 43 } v2 share=10.8%
+
+== 6. fault injection (only for requests with an x-fault header)
+x-fault: delay -> 200 after 3.026173s
+x-fault: abort -> 503
+no header      -> 200
+
+== 7. resilience policy is programmed in the gateway's Envoy (package-service clusters)
+"outlierDetection"           3 cluster(s)
+"circuitBreakers"            3 cluster(s)
+"maxConnections": 100        3 cluster(s)
+"consecutive5xx": 5          3 cluster(s)
+SERVICE FQDN                                      PORT     SUBSET     DIRECTION     TYPE     DESTINATION RULE
+package-service.travelcloud.svc.cluster.local     3002     -          outbound      EDS      package-service.travelcloud
+package-service.travelcloud.svc.cluster.local     3002     v1         outbound      EDS      package-service.travelcloud
+package-service.travelcloud.svc.cluster.local     3002     v2         outbound      EDS      package-service.travelcloud
+
+ISTIO SMOKE OK

@@ -4,7 +4,7 @@ metadata: { name: redis, namespace: data }
 spec:
   clusterIP: None
   selector: { app: redis }
-  ports: [{ port: 6379 }]
+  ports: [{ name: tcp-redis, port: 6379 }]
 ---
 # Persistent, because the booking-events stream holds notifications that are not sent yet.
 apiVersion: apps/v1

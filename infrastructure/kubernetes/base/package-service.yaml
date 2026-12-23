@@ -3,16 +3,17 @@ kind: Service
 metadata: { name: package-service, namespace: travelcloud }
 spec:
   selector: { app: package-service }
-  ports: [{ port: 3002 }]
+  ports: [{ name: http, port: 3002 }] # named, so Istio treats it as HTTP without sniffing
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: package-service, namespace: travelcloud }
 spec:
   replicas: 1
-  selector: { matchLabels: { app: package-service } }
+  # version: Istio's DestinationRule subsets pick v1 or v2 by this label; the Service selects both.
+  selector: { matchLabels: { app: package-service, version: v1 } }
   template:
-    metadata: { labels: { app: package-service } }
+    metadata: { labels: { app: package-service, version: v1 } }
     spec:
       automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
@@ -23,6 +24,42 @@ spec:
           envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
           env:
             - { name: SW_AGENT_NAME, value: package-service }
+            - { name: APP_VERSION, value: v1 }
+            - name: APP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: app-secrets, key: APP_DB_PASSWORD } }
+            - { name: DATABASE_URL, value: "postgresql://travelcloud_app:$(APP_DB_PASSWORD)@postgres.data:5432/travelcloud?schema=packages" }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: app-secrets, key: JWT_SECRET } }
+            - name: INTERNAL_API_KEY
+              valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_API_KEY } }
+          readinessProbe: { httpGet: { path: /health/ready, port: 3002 }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 2 }
+          livenessProbe: { httpGet: { path: /health/live, port: 3002 }, initialDelaySeconds: 20, periodSeconds: 15, timeoutSeconds: 5 }
+          # Keep serving while the endpoint removal reaches kube-proxy, then get SIGTERM.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: "1", memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: package-service-v2, namespace: travelcloud }
+spec:
+  replicas: 1
+  # Canary: same image, labelled v2; the VirtualService sends it 10% of the traffic.
+  # Keep the rest in step with the v1 Deployment above.
+  selector: { matchLabels: { app: package-service, version: v2 } }
+  template:
+    metadata: { labels: { app: package-service, version: v2 } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: package-service
+          image: travelcloud-package-service:dev
+          ports: [{ containerPort: 3002 }]
+          envFrom: [{ configMapRef: { name: tracing-config } }] # SkyWalking agent settings
+          env:
+            - { name: SW_AGENT_NAME, value: package-service }
+            - { name: APP_VERSION, value: v2 }
             - name: APP_DB_PASSWORD
               valueFrom: { secretKeyRef: { name: app-secrets, key: APP_DB_PASSWORD } }
             - { name: DATABASE_URL, value: "postgresql://travelcloud_app:$(APP_DB_PASSWORD)@postgres.data:5432/travelcloud?schema=packages" }

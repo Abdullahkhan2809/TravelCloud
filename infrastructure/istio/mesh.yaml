@@ -1,0 +1,82 @@
+# Phase 6 mesh policies for namespace travelcloud. Applied by scripts/k8s-up.sh after Istio is installed.
+
+# mTLS only: a pod without a sidecar (outside the mesh) cannot call the services in plain text.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: { name: default, namespace: travelcloud }
+spec:
+  mtls: { mode: STRICT }
+---
+# Connection-pool limits and outlier detection: a pod that keeps answering 5xx is taken out of the
+# pool for a while instead of getting every request. Subsets v1/v2 come from the pods' version label.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: { name: package-service, namespace: travelcloud }
+spec:
+  host: package-service.travelcloud.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp: { maxConnections: 100, connectTimeout: 3s }
+      http: { http1MaxPendingRequests: 50, maxRequestsPerConnection: 100 }
+    outlierDetection: { consecutive5xxErrors: 5, interval: 10s, baseEjectionTime: 30s, maxEjectionPercent: 50 }
+  subsets:
+    - { name: v1, labels: { version: v1 } }
+    - { name: v2, labels: { version: v2 } }
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: { name: agency-service, namespace: travelcloud }
+spec:
+  host: agency-service.travelcloud.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp: { maxConnections: 100, connectTimeout: 3s }
+      http: { http1MaxPendingRequests: 50, maxRequestsPerConnection: 100 }
+    outlierDetection: { consecutive5xxErrors: 5, interval: 10s, baseEjectionTime: 30s, maxEjectionPercent: 50 }
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: { name: booking-service, namespace: travelcloud }
+spec:
+  host: booking-service.travelcloud.svc.cluster.local
+  trafficPolicy:
+    connectionPool:
+      tcp: { maxConnections: 100, connectTimeout: 3s }
+      http: { http1MaxPendingRequests: 50, maxRequestsPerConnection: 100 }
+    outlierDetection: { consecutive5xxErrors: 5, interval: 10s, baseEjectionTime: 30s, maxEjectionPercent: 50 }
+---
+# package-service: 90/10 canary, timeouts and retries, and fault injection on request.
+# Applies to callers inside the mesh: APISIX (it has a sidecar) and booking-service.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: { name: package-service, namespace: travelcloud }
+spec:
+  hosts: [package-service.travelcloud.svc.cluster.local]
+  http:
+    # Fault injection only for requests that ask for it with the x-fault header, so normal traffic
+    # is never affected. shortcut: any client can send the header through the gateway (it only slows
+    # or fails its own request); strip x-fault in APISIX before a public deployment.
+    - name: fault-delay
+      match: [{ headers: { x-fault: { exact: delay } } }]
+      fault: { delay: { percentage: { value: 100 }, fixedDelay: 3s } }
+      route: [{ destination: { host: package-service.travelcloud.svc.cluster.local, subset: v1 } }]
+    - name: fault-abort
+      match: [{ headers: { x-fault: { exact: abort } } }]
+      fault: { abort: { percentage: { value: 100 }, httpStatus: 503 } }
+      route: [{ destination: { host: package-service.travelcloud.svc.cluster.local, subset: v1 } }]
+    # Reads are safe to retry, also after a 5xx.
+    - name: reads
+      match: [{ method: { exact: GET } }]
+      timeout: 5s
+      retries: { attempts: 2, perTryTimeout: 2s, retryOn: "5xx,connect-failure,refused-stream,reset" }
+      route:
+        - { destination: { host: package-service.travelcloud.svc.cluster.local, subset: v1 }, weight: 90 }
+        - { destination: { host: package-service.travelcloud.svc.cluster.local, subset: v2 }, weight: 10 }
+    # Writes (seat reserve/release, package edits) are retried only when the request never reached
+    # the pod: a retry after a 5xx could reserve the seats twice.
+    - name: writes
+      timeout: 10s
+      retries: { attempts: 2, retryOn: "connect-failure,refused-stream" }
+      route:
+        - { destination: { host: package-service.travelcloud.svc.cluster.local, subset: v1 }, weight: 90 }
+        - { destination: { host: package-service.travelcloud.svc.cluster.local, subset: v2 }, weight: 10 }

@@ -80,3 +80,38 @@ How a booking trace is joined up:
 kubectl -n observability port-forward svc/skywalking-skywalking-helm-ui 8081:80   # UI on http://localhost:8081
 cat infrastructure/skywalking/.env.ui                                             # UI password
 ```
+
+## Service mesh (Istio)
+
+Istio 1.32.2, `minimal` profile (istiod only; APISIX stays the entry point). `scripts/k8s-up.sh`
+downloads `istioctl` into `.tools/` (checked against its sha256), installs
+[istio.yaml](../istio/istio.yaml) and applies [mesh.yaml](../istio/mesh.yaml).
+
+| What | Where |
+|---|---|
+| Sidecars | namespace `travelcloud` (label `istio-injection=enabled`) and the APISIX pod; not `data`, `observability`, the migration Job |
+| mTLS | `PeerAuthentication` STRICT in `travelcloud`: plain-text calls from outside the mesh are refused |
+| Resilience | `DestinationRule`s for agency, package, booking: connection-pool limits, outlier detection |
+| Canary | `package-service` (v1) and `package-service-v2`, same image, `APP_VERSION` sets the `x-app-version` header; `VirtualService` sends 90/10 |
+| Timeouts, retries | GET: 5s, 2 retries also on 5xx. Writes: 10s, retried only if the request never reached the pod |
+| Fault injection | header `x-fault: delay` (3s) or `x-fault: abort` (503); requests without it are not touched |
+
+APISIX's sidecar handles only its outbound calls (inbound 9080/9180 and etcd 2379 bypass Envoy, so the
+rate limit and Admin API allow list still see the client IP). APISIX upstreams use `pass_host: node`,
+because Envoy chooses the mesh route by Host.
+
+Checks: `scripts/istio-smoke.sh`.
+
+## Experiments (Phase 7)
+
+`scripts/experiments.sh` runs runs A–F (mesh off/on × no fault/delay/error) with k6 in Docker
+(`grafana/k6:2.4.0`, nothing to install) against the gateway: 20 VUs reading packages and 2 VUs booking,
+for 2 min per repeat, 3 repeats each, after a 30 s warm-up. Each run starts with a new agency and a 1000-seat package.
+
+| Piece | How |
+|---|---|
+| Mesh off/on | `scripts/mesh.sh off\|on`: namespace label and APISIX pod label, then a restart; Istio stays installed |
+| Fault | inside package-service, so both mesh states get the same failure: `FAULT=delay` (2.5 s on 50 % of requests) or `FAULT=error` (503 on 30 %); `/health` is not affected |
+| Results | `docs/evidence/phase-7/<run>-<n>.json` (P50/P95/P99, RPS, errors per scenario), `results.md` (median of the repeats); raw `*.csv.gz` stays local (gitignored, large) |
+
+The script leaves the mesh in the state of the last run (on by default) and switches the fault off.

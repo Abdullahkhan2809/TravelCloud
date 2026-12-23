@@ -32,3 +32,9 @@ dist/
 *.tsbuildinfo
 agency-service-git-backup*/
 agency-service-git-history/
+
+# istioctl downloaded by scripts/k8s-up.sh
+.tools/
+
+# k6 raw points (scripts/experiments.sh), large; summaries and results.md are kept
+docs/evidence/phase-7/*.csv.gz

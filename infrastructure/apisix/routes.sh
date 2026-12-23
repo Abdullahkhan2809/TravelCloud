@@ -12,15 +12,20 @@ put() {
 }
 
 # upstream <service> <port> <health path>: active health checks drop a failing node.
+# pass_host node: the request carries Host <service>.travelcloud.svc.cluster.local, not the browser's
+# localhost:8080. APISIX's Istio sidecar picks the route (mTLS, canary) by that Host; with any other
+# Host it would pass the request on in plain text, which the services' STRICT mTLS refuses.
+# The web app still sees the browser's host in X-Forwarded-Host.
 upstream() {
   put "upstreams/$1" "$(printf '{
     "type": "roundrobin",
     "nodes": {"%s.%s:%s": 1},
+    "pass_host": "node",
     "timeout": {"connect": 3, "send": 15, "read": 15},
-    "checks": {"active": {"http_path": "%s",
+    "checks": {"active": {"http_path": "%s", "host": "%s.%s",
       "healthy": {"interval": 5, "successes": 1},
       "unhealthy": {"interval": 2, "http_failures": 2, "tcp_failures": 2, "timeouts": 2}}}
-  }' "$1" "$SVC" "$2" "$3")"
+  }' "$1" "$SVC" "$2" "$3" "$1" "$SVC")"
 }
 # shortcut: one node per upstream (the Service ClusterIP), so the check sees the Service, not each pod;
 # switch to APISIX kubernetes service discovery if per-pod balancing is needed.

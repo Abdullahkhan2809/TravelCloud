@@ -1,0 +1,19 @@
+# Istio 1.32.2, installed by scripts/k8s-up.sh: istioctl install -f infrastructure/istio/istio.yaml
+# "minimal" profile: istiod only. No Istio ingress gateway, APISIX stays the one entry point.
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+spec:
+  profile: minimal
+  meshConfig:
+    defaultConfig:
+      # The app starts only once its Envoy is ready, so its first DB and HTTP calls do not fail.
+      holdApplicationUntilProxyStarts: true
+    # SkyWalking traces the apps; Envoy itself sends no spans.
+    enableTracing: false
+  values:
+    # Sized for a laptop kind cluster (the defaults ask istiod for 2 GiB).
+    pilot:
+      resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+    global:
+      proxy:
+        resources: { requests: { cpu: 10m, memory: 64Mi }, limits: { cpu: 500m, memory: 256Mi } }

@@ -52,7 +52,8 @@ echo "sent notifications since test start: $sent"; [ "$sent" -gt 0 ] || fail "no
 step "6. database outage: unready pod leaves the Service, data survives the new pod"
 before=$(sql 'SELECT count(*) FROM public."Agency"')
 uid=$(k -n data get pod postgres-0 -o jsonpath='{.metadata.uid}')
-restarts() { app get pod -l app=package-service -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}'; }
+# The v1 pod's app container by name: since Phase 6 there is a v2 pod and an istio-proxy container.
+restarts() { app get pod -l app=package-service,version=v1 -o jsonpath='{.items[0].status.containerStatuses[?(@.name=="package-service")].restartCount}'; }
 r0=$(restarts)
 trap 'k -n data scale statefulset/postgres --replicas=1 >/dev/null' EXIT
 echo "package-service endpoint ready: $(endpoint_ready)"
@@ -76,7 +77,7 @@ trap 'kill $poller 2>/dev/null || true' EXIT
 app rollout restart deploy/package-service >/dev/null
 app rollout status deploy/package-service --timeout=90s
 # The old pod is still shutting down after the rollout reports success; keep polling until it is gone.
-for _ in $(seq 1 40); do [ "$(app get pod -l app=package-service --no-headers | wc -l)" -eq 1 ] && break; sleep 1; done
+for _ in $(seq 1 40); do [ "$(app get pod -l app=package-service,version=v1 --no-headers | wc -l)" -eq 1 ] && break; sleep 1; done
 kill $poller; wait $poller 2>/dev/null || true
 total=$(grep -c . "$log"); bad=$(grep -vc '^200$' "$log" || true)
 echo "requests=$total failed=$bad"; sort "$log" | uniq -c

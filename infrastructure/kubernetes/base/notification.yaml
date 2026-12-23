@@ -3,7 +3,7 @@ kind: Service
 metadata: { name: notification-api, namespace: travelcloud }
 spec:
   selector: { app: notification-api }
-  ports: [{ port: 3004 }]
+  ports: [{ name: http, port: 3004 }]
 ---
 apiVersion: apps/v1
 kind: Deployment

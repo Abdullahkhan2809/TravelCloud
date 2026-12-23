@@ -4,7 +4,7 @@ metadata: { name: postgres, namespace: data }
 spec:
   clusterIP: None
   selector: { app: postgres }
-  ports: [{ port: 5432 }]
+  ports: [{ name: tcp-postgres, port: 5432 }]
 ---
 apiVersion: apps/v1
 kind: StatefulSet
