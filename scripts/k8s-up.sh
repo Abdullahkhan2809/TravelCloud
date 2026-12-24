@@ -2,14 +2,18 @@
 # Deploys TravelCloud, Istio, the APISIX gateway and SkyWalking to a local kind cluster: http://localhost:8080.
 #   scripts/k8s-up.sh            # build images, load them, deploy
 #   SKIP_BUILD=1 scripts/k8s-up.sh   # reuse the :dev images already built
+# scripts/aks-up.sh runs this against AKS with KUBE_CONTEXT, OVERLAY=aks, REGISTRY and TAG (images pushed to
+# ACR instead of loaded into kind), APISIX_VALUES and DNS_LABEL.
 # Safe to re-run: it updates the running deployment and keeps the database.
 # Stop the Compose stack first if memory is tight. Remove everything (data too) with:
 #   kind delete cluster --name travelcloud
 set -euo pipefail
 cd "$(dirname "$0")/.."
 K8S=infrastructure/kubernetes
-LOCAL=$K8S/overlays/local
-k() { kubectl --context kind-travelcloud "$@"; }
+CTX=${KUBE_CONTEXT:-kind-travelcloud}
+LOCAL=$K8S/overlays/${OVERLAY:-local}
+k() { kubectl --context "$CTX" "$@"; }
+TAG=${TAG:-dev}
 step() { printf '\n== %s\n' "$1"; }
 IMAGES=(agency-service package-service booking-service migrate-agency migrate-package migrate-booking notification web)
 ISTIO_VERSION=1.32.2 # keep in step with infrastructure/istio/istio.yaml and scripts/istio-smoke.sh
@@ -35,6 +39,14 @@ if [ -z "${SKIP_BUILD:-}" ]; then
   for p in "${pids[@]}"; do wait "$p"; done
 fi
 
+if [ -n "${REGISTRY:-}" ]; then
+  step "push images to $REGISTRY (tag $TAG)"
+  for i in "${IMAGES[@]}"; do
+    docker tag "travelcloud-$i:dev" "$REGISTRY/travelcloud-$i:$TAG" && docker push -q "$REGISTRY/travelcloud-$i:$TAG"
+  done
+fi
+
+if [ "$CTX" = kind-travelcloud ]; then
 step "cluster"
 kind get clusters 2>/dev/null | grep -qx travelcloud || kind create cluster --config $K8S/kind-config.yaml --wait 120s
 k get nodes
@@ -61,6 +73,7 @@ if [ ${#missing[@]} -gt 0 ]; then
   kind load image-archive "$archive" --name travelcloud
   rm -r "$(dirname "$archive")"
 fi
+fi # kind only
 
 step "Istio $ISTIO_VERSION (istiod, sidecars in namespace travelcloud)"
 if [ ! -x "$ISTIOCTL" ]; then
@@ -79,7 +92,7 @@ if [ ! -x "$ISTIOCTL" ]; then
     case $file in *.zip) unzip -oq "$file" ;; *) tar -xzf "$file" ;; esac
     rm "$file" "$file.sha256" )
 fi
-$ISTIOCTL install --context kind-travelcloud -y -f infrastructure/istio/istio.yaml
+$ISTIOCTL install --context "$CTX" -y -f infrastructure/istio/istio.yaml
 
 step "apply manifests"
 # Phase 6 added "version" to package-service's selector, which Kubernetes cannot change in place:
@@ -88,7 +101,8 @@ if [ "$(k -n travelcloud get deploy package-service -o jsonpath='{.spec.selector
   k -n travelcloud delete deploy package-service --ignore-not-found
 fi
 k delete job db-migrate -n travelcloud --ignore-not-found
-k apply -k $LOCAL
+# On AKS the travelcloud-*:dev images become $REGISTRY/travelcloud-*:$TAG; on kind this changes nothing.
+k kustomize $LOCAL | sed -E "s#image: (travelcloud-[a-z-]+):dev#image: ${REGISTRY:+$REGISTRY/}\1:$TAG#" | k apply -f -
 k apply -f infrastructure/istio/mesh.yaml
 
 step "wait for the databases and migrations"
@@ -116,12 +130,15 @@ k create namespace observability --dry-run=client -o yaml | k apply -f - >/dev/n
 k -n observability create secret generic horizon-users --from-literal=HORIZON_AUTH_LOCAL_USERS="$users" \
   --dry-run=client -o yaml | k apply -f - >/dev/null
 helm upgrade --install skywalking oci://registry-1.docker.io/apache/skywalking-helm --version 5.0.0 \
-  --kube-context kind-travelcloud -n observability -f infrastructure/skywalking/values.yaml --wait --timeout 10m
+  --kube-context "$CTX" -n observability -f infrastructure/skywalking/values.yaml --wait --timeout 10m
 
 step "APISIX gateway and etcd"
+apisix_extra=()
+[ -n "${APISIX_VALUES:-}" ] && apisix_extra+=(-f "$APISIX_VALUES")
+[ -n "${DNS_LABEL:-}" ] && apisix_extra+=(--set "service.annotations.service\.beta\.kubernetes\.io/azure-dns-label-name=$DNS_LABEL")
 helm repo list 2>/dev/null | grep -q '^apisix ' || helm repo add apisix https://apache.github.io/apisix-helm-chart
-helm upgrade --install apisix apisix/apisix --version 3.1.0 --kube-context kind-travelcloud \
-  -n apisix --create-namespace -f infrastructure/apisix/values.yaml --wait --timeout 5m
+helm upgrade --install apisix apisix/apisix --version 3.1.0 --kube-context "$CTX" \
+  -n apisix --create-namespace -f infrastructure/apisix/values.yaml "${apisix_extra[@]}" --wait --timeout 5m
 k delete job apisix-routes -n apisix --ignore-not-found
 k apply -k infrastructure/apisix
 k wait --for=condition=complete job/apisix-routes -n apisix --timeout=120s
@@ -130,6 +147,6 @@ k get pods -n travelcloud
 k get pods -n apisix
 k get pods -n observability
 
-printf '\nReady: http://localhost:8080\n'
-echo 'SkyWalking UI: kubectl -n observability port-forward svc/skywalking-skywalking-helm-ui 8081:80'
+[ "$CTX" = kind-travelcloud ] && printf '\nReady: http://localhost:8080\n'
+echo "SkyWalking UI: kubectl --context $CTX -n observability port-forward svc/skywalking-skywalking-helm-ui 8081:80"
 echo '  then http://localhost:8081, user admin, password in infrastructure/skywalking/.env.ui'

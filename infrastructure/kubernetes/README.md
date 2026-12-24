@@ -115,3 +115,17 @@ for 2 min per repeat, 3 repeats each, after a 30 s warm-up. Each run starts with
 | Results | `docs/evidence/phase-7/<run>-<n>.json` (P50/P95/P99, RPS, errors per scenario), `results.md` (median of the repeats); raw `*.csv.gz` stays local (gitignored, large) |
 
 The script leaves the mesh in the state of the last run (on by default) and switches the fault off.
+
+## AKS (Phase 8)
+
+`az login`, then `scripts/aks-up.sh`; `scripts/aks-down.sh` deletes it all (billing stops).
+
+| What | How |
+|---|---|
+| Azure | resource group `rg-travelcloud`, ACR Basic, AKS free tier, 1 × `Standard_B4as_v2` (Azure for Students: 6 vCPU per region, 5 allowed regions; `indiasouthcentral` has the small sizes). Generated names in gitignored `infrastructure/azure/.env.azure` |
+| Deploy | `scripts/k8s-up.sh` with `KUBE_CONTEXT=aks-travelcloud OVERLAY=aks REGISTRY TAG`: images are pushed to ACR with a timestamp tag, everything else (Istio, SkyWalking, APISIX, routes) is the kind setup |
+| Entry | APISIX Service `LoadBalancer` with an Azure DNS label, `externalTrafficPolicy: Local` (client IP for the login rate limit) — `infrastructure/azure/apisix-values.yaml` |
+| HTTPS | `infrastructure/azure/tls-job.yaml`: acme.sh gets a Let's Encrypt certificate over HTTP-01 (a temporary APISIX route sends the challenge to the Job) and stores it as an APISIX SSL object. No auto-renewal (90 days) |
+| Data | PostgreSQL and Redis stay in the cluster on Azure Disks; no managed database, no Blob Storage (budget) |
+
+Checks against AKS: `KUBE_CONTEXT=aks-travelcloud GATEWAY_URL=https://<domain> scripts/istio-smoke.sh` (same for apisix-/skywalking-smoke).

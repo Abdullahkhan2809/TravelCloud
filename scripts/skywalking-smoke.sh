@@ -3,7 +3,7 @@
 # Talks to OAP through a temporary port-forward on localhost:12800; the UI stays private.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-k() { kubectl --context kind-travelcloud "$@"; }
+k() { kubectl --context "${KUBE_CONTEXT:-kind-travelcloud}" "$@"; }
 step() { printf '\n== %s\n' "$1"; }
 
 step "1. SkyWalking pods are Ready"

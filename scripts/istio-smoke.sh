@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 GW=${GATEWAY_URL:-http://localhost:8080}
 ISTIOCTL=.tools/istio-1.32.2/istioctl # same version as scripts/k8s-up.sh
-k() { kubectl --context kind-travelcloud "$@"; }
-istioctl() { "$ISTIOCTL" --context kind-travelcloud "$@"; }
+k() { kubectl --context "${KUBE_CONTEXT:-kind-travelcloud}" "$@"; }
+istioctl() { "$ISTIOCTL" --context "${KUBE_CONTEXT:-kind-travelcloud}" "$@"; }
 step() { printf '\n== %s\n' "$1"; }
 fail() { echo "FAIL: $1"; exit 1; }
 apisix_pod() { k -n apisix get pod -l app.kubernetes.io/name=apisix --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}'; }

@@ -1,0 +1,698 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,left=20mm,right=20mm,top=25mm,bottom=25mm,columnsep=8mm]{geometry}
+\usepackage{microtype,graphicx,xcolor,booktabs,tabularx,array,float,caption,enumitem}
+\usepackage{amsmath,listings,fancyhdr,titlesec,tocloft,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+% ===================== EDIT THESE =====================
+\newcommand{\coursename}{Cloud Computing}
+\newcommand{\instructor}{Instructor Name}
+\newcommand{\semester}{5th}
+\newcommand{\studentrows}{%
+  {Abdullah Khan} & {514779} \\}
+% Change to \onecolumn for a single-column body like the sample PDF
+\newcommand{\bodylayout}{\twocolumn}
+% ======================================================
+
+\definecolor{navy}{RGB}{31,56,100}
+\definecolor{midblue}{RGB}{46,116,181}
+\definecolor{softgray}{RGB}{125,125,125}
+\definecolor{codebg}{RGB}{245,247,250}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{softgray}TravelCloud: Cloud-Native Multi-Tenant SaaS}
+\fancyhead[R]{\small\color{softgray}\coursename}
+\fancyfoot[C]{\small\color{softgray}NUST Balochistan Campus $|$ Department of Computer Science $|$ Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection.}{0.6em}{\raggedright}
+  [{\vspace{2pt}\color{midblue}\titlerule}]
+\titleformat{\subsection}{\normalsize\bfseries\color{midblue}}{\thesubsection}{0.6em}{\raggedright}
+\titlespacing*{\section}{0pt}{12pt}{8pt}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+
+\renewcommand{\cfttoctitlefont}{\large\bfseries\color{navy}}
+\renewcommand{\cftsecfont}{\bfseries\color{midblue}}
+\renewcommand{\cftsubsecfont}{\color{midblue}}
+\setlength{\cftbeforesecskip}{6pt}
+
+\tocloftpagestyle{fancy}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\emergencystretch=5em
+
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{codebg},
+  frame=single,rulecolor=\color{black!20},breaklines=true,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,captionpos=b,float=H,
+  keywordstyle=\color{navy}\bfseries}
+
+% Includes a screenshot if the file exists, otherwise draws a labelled box
+\newcommand{\screenshot}[2]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{#1}{\includegraphics[width=\linewidth]{#1}}{%
+    \fbox{\parbox[c][40mm][c]{0.94\linewidth}{\centering\color{softgray}
+    Add screenshot file:\\ \texttt{\detokenize{#1}}}}}
+  \caption{#2}
+  \end{figure}}
+
+\begin{document}
+
+% ---------- Title page ----------
+\begin{titlepage}
+\thispagestyle{fancy}
+\centering
+\vspace*{6mm}
+{\large\bfseries\color{navy} National University of Sciences \& Technology (NUST)\par}
+\vspace{3mm}
+{\large\bfseries\color{navy} Balochistan Campus, Quetta\par}
+\vspace{1mm}
+Department of Computer Science\par
+\vspace{4mm}
+\IfFileExists{nust_logo.png}{\includegraphics[width=34mm]{nust_logo.png}\par}{}
+\vspace{7mm}
+{\color{midblue}\rule{\linewidth}{1pt}\par}
+\vspace{10mm}
+{\LARGE\bfseries\color{navy} TravelCloud:\par}
+\vspace{4mm}
+{\Large\bfseries\color{navy} A Cloud-Native Multi-Tenant Travel Agency SaaS\\[3pt]
+on Kubernetes, APISIX, Istio and SkyWalking\par}
+\vspace{10mm}
+{\color{midblue}\rule{\linewidth}{1pt}\par}
+\vspace{10mm}
+{\large\itshape\color{midblue} \coursename{} Project Report\par}
+\vspace{3mm}
+Course: \coursename\par
+\vspace{1mm}
+Instructor: \instructor\par
+\vspace{1mm}
+Semester: \semester\par
+\vfill
+\begin{tabular}{ll}
+\toprule
+\textbf{Name} & \textbf{Registration No.} \\
+\midrule
+\studentrows
+\bottomrule
+\end{tabular}
+\vspace*{4mm}
+\end{titlepage}
+\setcounter{page}{2}
+
+% ---------- Abstract ----------
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+TravelCloud is a multi-tenant software-as-a-service (SaaS) platform on which
+independent travel agencies publish travel packages and customers book them. The
+product is a Next.js front end and four independently deployable services: three
+NestJS services (agency, package, booking) and a FastAPI notification service. They
+share one PostgreSQL database with row-level security (RLS) for tenant isolation,
+and Redis Streams carry booking events to the notification worker. The same product
+was moved through the infrastructure stages of the course: Docker Compose, a local
+Kubernetes cluster (kind), an Apache APISIX gateway backed by etcd, distributed
+tracing with Apache SkyWalking, an Istio service mesh with mutual TLS, a 90/10 canary
+and resilience policies, and a deployment on Azure Kubernetes Service (AKS). A
+controlled k6 experiment with six runs (mesh on or off, crossed with no fault, an
+injected delay, or injected errors) measured the mesh's cost and benefit. The mesh
+added about 45\,ms to the median read latency on a single-node laptop cluster. Its
+retries cut the read error rate under a 30\,\% error fault from 30.4\,\% to 2.65\,\%,
+which matches the $0.3^3$ prediction. Its timeouts turned slow responses into
+failures (12.4\,\%, matching $0.5^3$) when the per-try timeout was shorter than the
+injected delay.
+
+\textbf{Keywords:} multi-tenancy, SaaS, microservices, Kubernetes, API gateway,
+service mesh, distributed tracing, fault injection, canary release, AKS.
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\bodylayout
+
+% =====================================================
+\section{Introduction}
+
+\subsection{Background}
+A SaaS product serves many customer organisations (tenants) from one deployment.
+This lowers cost, but it makes tenant isolation, independent scaling, observability
+and failure handling part of the platform design~\cite{k8s}. Cloud-native tooling
+splits these concerns into layers: containers and an orchestrator run the services,
+an API gateway controls the entry point, a service mesh controls service-to-service
+traffic, and a tracing system shows how a request crosses the services.
+
+\subsection{Objectives}
+The project builds one working product and adds each infrastructure layer to it,
+with an automated check for every stage. It demonstrates:
+\begin{enumerate}
+  \item tenant isolation enforced by the application and by PostgreSQL RLS;
+  \item four services that are built, deployed and scaled independently;
+  \item containerised deployment with Docker Compose and Kubernetes (kind, AKS);
+  \item an APISIX gateway with etcd-backed routes, edge authentication and rate limiting;
+  \item end-to-end SkyWalking traces from the gateway to the database and the queue;
+  \item an Istio mesh with STRICT mTLS, a 90/10 canary, timeouts, retries,
+  circuit breaking and fault injection;
+  \item measured latency, throughput and error rate with and without the mesh,
+  under injected delays and errors.
+\end{enumerate}
+
+\subsection{Scope}
+Out of scope: payments, a billing provider, managed PostgreSQL or Redis on Azure,
+Azure Blob Storage for images, multi-node high availability and automatic
+certificate renewal. These were left out to stay within the student budget and the
+course timeline. Section~\ref{sec:limits} lists them as limitations.
+
+\subsection{Platform Requirements}
+\begin{itemize}
+  \item Docker Desktop (the kind node ran with 12\,GB and 16 CPUs).
+  \item kind, kubectl, Helm and Git Bash (the scripts are Bash).
+  \item Node.js~24 for the services and the test scripts.
+  \item For AKS: the Azure CLI and an Azure subscription (Azure for Students).
+\end{itemize}
+
+% =====================================================
+\section{System Requirements}
+
+\subsection{Functional Requirements}
+The system shall:
+\begin{enumerate}
+  \item register an agency (tenant) with an owner account and issue a JWT;
+  \item let an agency create, edit, publish and unpublish travel packages;
+  \item list only published packages on the public customer portal;
+  \item let customers book without an account, using an idempotency key;
+  \item reserve seats atomically so that a package is never overbooked;
+  \item let an agency list, confirm and cancel its own bookings only;
+  \item send a booking notification asynchronously;
+  \item expose health endpoints for liveness and readiness probes.
+\end{enumerate}
+
+\subsection{Non-Functional Requirements}
+\begin{itemize}
+  \item \textbf{Isolation:} no tenant can read or change another tenant's data,
+  even if a query forgets its tenant filter.
+  \item \textbf{Security:} secrets are never committed. Services talk over mTLS in
+  the mesh, and the gateway's Admin API is not reachable from outside the cluster.
+  \item \textbf{Observability:} every request can be traced across the services.
+  \item \textbf{Resilience:} failures in one upstream are contained by timeouts,
+  retries and outlier ejection.
+  \item \textbf{Reproducibility:} one script deploys each environment, and one
+  smoke script verifies it.
+\end{itemize}
+
+\subsection{Technology Stack}
+\begin{table}[H]
+\centering
+\caption{Technology choices}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Area} & \textbf{Choice} \\
+\midrule
+Front end & Next.js 16 (App Router) \\
+Services & NestJS 12 (ESM, Express 5), FastAPI \\
+Data access & Prisma 7 \\
+Database & PostgreSQL 17 with RLS \\
+Queue & Redis 7 Streams \\
+Orchestration & Kubernetes 1.37 (kind, AKS) \\
+Gateway & Apache APISIX 3.21 with etcd \\
+Tracing & Apache SkyWalking OAP 11, BanyanDB \\
+Mesh & Istio 1.32 (sidecar mode) \\
+Load testing & Grafana k6 2.4 \\
+Cloud & AKS, Azure Container Registry \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================
+\section{Architecture and Design}
+
+\subsection{Service Decomposition}
+The service boundaries follow business capabilities, not technical layers.
+\begin{table}[H]
+\centering
+\caption{Services and their responsibilities}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Service} & \textbf{Responsibility} \\
+\midrule
+agency (3001) & Tenants, owner accounts, login, JWT, \texttt{/auth/me} \\
+package (3002) & Packages, itinerary, publication, seat reservation \\
+booking (3003) & Bookings, idempotency, confirm and cancel \\
+notification & FastAPI API and Redis Streams worker \\
+web (3000) & Next.js agency dashboard and customer portal \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  box/.style={draw=midblue,fill=midblue!10,align=center,minimum height=8mm,minimum width=19mm},
+  arrow/.style={-Latex,thick}]
+  \node[box] (gw) at (0,4.4) {APISIX + etcd\\(gateway)};
+  \node[box] (web) at (-2.6,3.0) {web\\Next.js};
+  \node[box] (ag) at (-0.85,3.0) {agency};
+  \node[box] (pk) at (0.85,3.0) {package\\v1 / v2};
+  \node[box] (bk) at (2.6,3.0) {booking};
+  \node[box] (pg) at (-0.9,1.3) {PostgreSQL\\RLS};
+  \node[box] (rd) at (1.6,1.3) {Redis\\Streams};
+  \node[box] (nt) at (1.6,0) {notification\\worker};
+  \node[box] (sw) at (-2.6,0) {SkyWalking\\OAP};
+  \foreach \t in {web,ag,pk,bk} \draw[arrow] (gw)--(\t);
+  \draw[arrow] (bk)--(pk);
+  \draw[arrow] (ag)--(pg); \draw[arrow] (pk)--(pg); \draw[arrow] (bk)--(pg);
+  \draw[arrow] (bk)--(rd); \draw[arrow] (rd)--(nt);
+\end{tikzpicture}
+\caption{Services and data paths. Inside \texttt{travelcloud} every arrow is
+mTLS through Envoy sidecars. All services also send traces to SkyWalking.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Tenant Isolation}
+All services share one database, and every tenant-owned row carries a
+\texttt{tenant\_id}. Isolation has two layers:
+\begin{enumerate}
+  \item \textbf{Application:} the tenant comes only from the verified JWT claim. A
+  \texttt{tenantId} in a query string or request body is ignored.
+  \item \textbf{Database:} RLS policies compare \texttt{tenant\_id} with the
+  transaction-local setting \texttt{app.tenant\_id}, which the Prisma client sets
+  per transaction. The application role cannot bypass RLS.
+\end{enumerate}
+Even a query that forgets its tenant filter cannot read or write another tenant's
+rows. Public reads run without a tenant and see only published packages.
+
+\begin{lstlisting}[language=SQL,caption={RLS policies on the packages table (from the migration)}]
+CREATE POLICY tenant_isolation ON "packages"
+  USING ("tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+         OR current_setting('app.internal', true) = 'on')
+  WITH CHECK (...same condition...);
+-- Anyone may read published packages (public catalogue).
+CREATE POLICY public_read_published ON "packages"
+  FOR SELECT USING ("status" = 'PUBLISHED');
+\end{lstlisting}
+The \texttt{app.internal} context is used only by the public booking endpoint.
+It looks up a package across tenants, and the booking's tenant is taken from the
+package, never from the customer.
+
+\subsection{Booking Flow}
+A booking is created synchronously, and its notification is sent asynchronously
+(Figure~\ref{fig:flow}). The \texttt{Idempotency-Key} header lets a customer
+retry safely: a retry with the same key returns the first booking instead of
+reserving more seats.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize,node distance=4mm,
+  flowbox/.style={draw=midblue,fill=midblue!10,align=center,minimum width=46mm,minimum height=6mm},
+  arrow/.style={-Latex,thick}]
+  \node[flowbox] (a) {Customer POST /api/v1/bookings};
+  \node[flowbox,below=of a] (b) {APISIX route, trace starts};
+  \node[flowbox,below=of b] (c) {booking: idempotency check};
+  \node[flowbox,below=of c] (d) {package: reserve seats (internal API)};
+  \node[flowbox,below=of d] (e) {booking row (tenant of the package)};
+  \node[flowbox,below=of e] (f) {event to Redis Stream};
+  \node[flowbox,below=of f] (g) {worker sends the notification};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[arrow] (\x)--(\y);
+\end{tikzpicture}
+\caption{Booking request flow}
+\label{fig:flow}
+\end{figure}
+
+% =====================================================
+\section{Cloud Infrastructure}
+
+\subsection{Containers and Compose}
+The NestJS services share one multi-stage Dockerfile with a separate
+\texttt{migrate} target for Prisma migrations. Docker Compose runs the whole stack
+for development, and a seven-test smoke suite checks it.
+
+\subsection{Kubernetes (kind)}
+One script, \texttt{scripts/k8s-up.sh}, builds the images, loads them into kind and
+applies a Kustomize overlay. It is safe to re-run. The cluster uses three namespaces:
+\texttt{data} (PostgreSQL and Redis StatefulSets), \texttt{travelcloud} (the services)
+and \texttt{apisix}. A one-shot Job runs the migrations. Each service has readiness
+and liveness probes, resource limits, a \texttt{preStop} delay and graceful shutdown,
+so a rolling update drops no requests. Secrets are generated randomly into
+gitignored files and turned into Kubernetes Secrets by Kustomize.
+
+\subsection{API Gateway: APISIX and etcd}
+APISIX runs in traditional mode, with its routes stored in etcd. A Job writes the
+routes through the Admin API. The Admin API is a ClusterIP service with an IP allow
+list, so it is never exposed outside the cluster.
+\begin{table}[H]
+\centering
+\caption{Gateway routes (all under \texttt{/api/v1}, rewritten to the service path)}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Route} & \textbf{Policy} \\
+\midrule
+auth/* & public, \texttt{limit-count} 20 per minute per client \\
+agencies/* & \texttt{forward-auth} to agency \texttt{/auth/me} \\
+packages (GET) & public \\
+packages (writes) & \texttt{forward-auth} \\
+bookings (POST) & public (customers book without an account) \\
+bookings (GET, PATCH) & \texttt{forward-auth} \\
+other /api/* & 404 at the gateway \\
+/* & web front end \\
+\bottomrule
+\end{tabularx}
+\end{table}
+Active health checks remove an upstream that fails. The services still verify the
+token themselves, so the gateway is defence in depth, not the only check.
+
+\subsection{Observability: SkyWalking}
+The SkyWalking Node.js and Python agents instrument HTTP, PostgreSQL and Redis.
+APISIX starts each trace with its \texttt{skywalking} plugin. The trace header
+(\texttt{sw8}) is carried inside the Redis Stream message, so the notification
+worker continues the booking trace. OAP stores data in BanyanDB. The Horizon UI
+is private: it is reached through a port-forward and uses a generated admin
+password. SQL parameters are not recorded, because they contain customer data.
+
+\textbf{Finding:} APISIX 3.21 ignored a global rule that it loaded from etcd at
+startup. Tracing stopped after every gateway restart, until the rule was written
+again. We showed this by rewriting the identical value into etcd, and fixed it by
+attaching the plugin to every route.
+
+\subsection{Service Mesh: Istio}
+Istio was installed with \texttt{istioctl} in the \texttt{minimal} profile.
+Sidecars are injected into \texttt{travelcloud} and the APISIX pod. APISIX's
+inbound ports bypass Envoy, so the gateway still sees the client IP for rate
+limiting.
+\begin{table}[H]
+\centering
+\caption{Mesh policies}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Policy} & \textbf{Setting} \\
+\midrule
+mTLS & PeerAuthentication STRICT in \texttt{travelcloud} \\
+Canary & package v1/v2 subsets, 90/10 by weight \\
+Reads (GET) & timeout 5\,s; 2 retries, 2\,s per try, on 5xx and resets \\
+Writes & timeout 10\,s; retry only on connect failures \\
+Circuit breaker & 100 connections, 50 pending requests \\
+Outlier detection & eject after 5 consecutive 5xx for 30\,s \\
+Fault injection & header \texttt{x-fault}: 3\,s delay or 503 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+Writes are not retried on 5xx, because a second seat reservation is not safe.
+Envoy picks a route by the Host header, so APISIX upstreams use
+\texttt{pass\_host: node}. Without it, gateway traffic would bypass the mesh
+routes, and STRICT mTLS would reject it.
+
+\subsection{Azure Kubernetes Service}
+\texttt{scripts/aks-up.sh} creates a resource group, an Azure Container Registry
+(Basic tier) and a free-tier AKS cluster, then runs the same deployment script
+against it. The images are pushed to ACR with a timestamp tag. The Azure for
+Students subscription allows only five regions and 6 vCPU per region, so the
+cluster has one \texttt{Standard\_B4as\_v2} node (4 vCPU, 16\,GB) in
+\texttt{indiasouthcentral}. This leaves room for the extra node that an AKS
+upgrade adds. Azure CNI overlay uses the same pod CIDR as kind, so the APISIX
+allow list works unchanged.
+
+APISIX is exposed as a \texttt{LoadBalancer} service with an Azure DNS label
+(\texttt{<label>.indiasouthcentral.cloudapp.azure.com}) and
+\texttt{externalTrafficPolicy: Local}, which keeps the client IP. For HTTPS, a Job
+runs \texttt{acme.sh} to get a Let's Encrypt certificate over HTTP-01: a temporary
+APISIX route sends the challenge path to the Job pod. The Job then stores the
+certificate as an APISIX SSL object. \texttt{scripts/aks-down.sh} deletes the
+resource group so that billing stops.
+
+\textbf{Result:} all pods ran 2/2 with sidecars on AKS. Over HTTPS (Let's
+Encrypt, valid for 90 days), \texttt{/login} and \texttt{/api/v1/packages}
+returned 200 and \texttt{/api/v1/agencies/current} returned 401 without a token,
+the same as on kind.
+
+\textbf{Finding:} the \texttt{acme.sh} image sets \texttt{LE\_CONFIG\_HOME}, which
+overrides \texttt{--home}. The first Job therefore got a certificate but could not
+find the file. Each retry also requested a new certificate (Let's Encrypt allows
+five per week per name). The Job now runs once (\texttt{backoffLimit: 0}) and
+looks for the certificate in both directories.
+
+\screenshot{aks-pods.png}{AKS: pods in the travelcloud namespace (2/2 with sidecars)}
+\screenshot{aks-https.png}{Customer portal served over HTTPS from AKS}
+
+% =====================================================
+\section{Performance and Fault Experiments}
+
+\subsection{Method}
+The k6 workload ran through the gateway with fixed virtual users (VUs). It had two
+scenarios: 20 VUs reading packages (list and detail, 0.2\,s pause between
+iterations) and 2 VUs booking one seat per second. Each run created its own agency
+and a 1000-seat package, so every run started from the same state. Before each
+measured configuration came a 30\,s warm-up. Each run was then repeated three times
+for 2 minutes. Each table cell is the median of the three repeats.
+
+The fault was put inside package-service, controlled by an environment variable.
+The mesh did not inject it, so the mesh-off and mesh-on runs faced the same
+failure, and the mesh's own policies could react to it:
+\begin{itemize}
+  \item \textbf{delay:} 2.5\,s on 50\,\% of requests;
+  \item \textbf{error:} HTTP 503 on 30\,\% of requests.
+\end{itemize}
+Mesh off removes all sidecars (the namespace label and the APISIX pod label) and
+restarts the pods. Istio itself stays installed.
+
+\begin{table*}[t]
+\centering
+\caption{Package reads (GET list and detail), median of 3 repeats}
+\label{tab:reads}
+\small
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Run} & \textbf{Scenario} & \textbf{P50 ms} & \textbf{P95 ms} & \textbf{P99 ms} & \textbf{RPS} & \textbf{Error \%} \\
+\midrule
+A & Mesh off / baseline & 57.0 & 178.9 & 318.7 & 114.7 & 0.00 \\
+B & Mesh on / baseline & 101.7 & 379.1 & 501.5 & 85.3 & 0.00 \\
+C & Mesh off / delay & 341.2 & 2560.1 & 2645.9 & 13.8 & 0.00 \\
+D & Mesh on / delay & 2022.3 & 5013.1 & 5029.0 & 10.2 & 12.37 \\
+E & Mesh off / error & 27.3 & 119.6 & 259.1 & 139.0 & 30.42 \\
+F & Mesh on / error & 10.0 & 52.0 & 74.0 & 166.7 & 2.65 \\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\caption{Bookings (POST, booking $\rightarrow$ package), median of 3 repeats}
+\label{tab:bookings}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Run} & \textbf{Scenario} & \textbf{P50 ms} & \textbf{P95 ms} & \textbf{P99 ms} & \textbf{RPS} & \textbf{Error \%} \\
+\midrule
+A & Mesh off / baseline & 91.1 & 258.1 & 419.1 & 1.8 & 0.00 \\
+B & Mesh on / baseline & 215.2 & 564.6 & 677.9 & 1.6 & 0.00 \\
+C & Mesh off / delay & 2538.5 & 2620.7 & 2676.7 & 0.8 & 0.00 \\
+D & Mesh on / delay & 483.6 & 2628.2 & 2665.1 & 0.8 & 0.00 \\
+E & Mesh off / error & 53.3 & 132.3 & 231.0 & 1.9 & 28.32 \\
+F & Mesh on / error & 21.8 & 46.2 & 91.2 & 1.9 & 29.07 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Mesh Overhead (A vs.\ B)}
+With the mesh on, the median read latency rose from 57 to 102\,ms, P95 from 179 to
+379\,ms, and throughput fell by 26\,\%. A read passes two extra Envoy proxies with
+mTLS. A booking passes four (gateway to booking, then booking to package), and its
+median latency rose from 91 to 215\,ms. All proxies share the CPU of one laptop
+node, so this overhead is larger than it would be on a cluster with spare
+capacity.
+
+\subsection{Retries under Errors (E vs.\ F)}
+Without the mesh, reads failed at the injected rate (30.4\,\%). With two retries,
+a read fails only if all three attempts fail, so the expected error rate is
+\[
+p_{\text{fail}} = 0.3^{3} = 2.7\,\%,
+\]
+and 2.65\,\% was measured. Bookings did not improve (28.3\,\% vs.\ 29.1\,\%)
+because writes are deliberately not retried on 5xx. This is the trade-off between
+resilience and idempotency.
+
+\subsection{Timeouts under Delay (C vs.\ D)}
+Here the mesh made things worse. Without it, every delayed read succeeded after
+2.5\,s. With it, the 2\,s per-try timeout cut every delayed attempt and retried
+it. Each retry was delayed again with probability 0.5, and the 5\,s overall
+timeout ended the third attempt early. The result was
+\[
+p_{\text{fail}} = 0.5^{3} = 12.5\,\%,
+\]
+with 12.4\,\% measured as 504 responses at 5\,s. A timeout turns a slow response
+into a failure. It helps only when the per-try timeout is set from the normal
+latency (P99 $\approx$ 0.5\,s, so about 1\,s here) and the overall budget allows
+enough attempts. Bookings were unaffected (0\,\% errors in both runs), because
+writes have no per-try timeout.
+
+The P50 of C and D jumps between repeats (85\,ms to 2.5\,s). With 50\,\% of
+requests delayed, the median lies on the boundary between the fast and the slow
+group, so P95 and P99 describe these runs better.
+
+\subsection{Threats to Validity}
+\begin{itemize}
+  \item All runs were on one laptop: k6, Docker Desktop, the cluster, SkyWalking
+  and the database share the same CPUs.
+  \item Successful reads in run F (8--13\,ms) were faster than in run B
+  (85--118\,ms) and even than unloaded reads in C/D (20--36\,ms). The raw data
+  confirms this. There is no cache, and no pod restarted. This is unexplained
+  and may be drift over time, so the overhead figure in A vs.\ B may be
+  overstated. Swapping the run order would test this.
+  \item Every request was traced (sample ratio 1), which adds cost in both modes.
+  \item Three repeats is a small sample. The repeats agreed within a few percent,
+  except for the bimodal P50 in C and D.
+\end{itemize}
+
+% =====================================================
+\section{Testing and Evidence}
+
+Each stage has a smoke script. Its output is saved under \texttt{docs/evidence}.
+\begin{table}[H]
+\centering
+\caption{Verification per stage}
+\footnotesize
+\begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Stage} & \textbf{Checks (all passing)} \\
+\midrule
+Isolation & API isolation tests and 6 RLS tests (no bypass, no cross-tenant read or write) \\
+Compose & 7 end-to-end smoke tests \\
+Kubernetes & 7 tests, plus rolling update and PostgreSQL restart without restarts of the services \\
+APISIX & routes, 401 at the edge, 429 rate limit, Admin API not exposed \\
+SkyWalking & 5 tests: booking trace across gateway, services, DB, Redis and worker; topology \\
+Istio & sidecars, STRICT mTLS (plain text refused), 90/10 split (10.8\,\% v2 in 400 requests), delay 3.03\,s, abort 503, Envoy circuit breaker and outlier detection \\
+Experiments & 18 runs, raw CSV, summary JSON, results table \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=bash,caption={Deploy and verify (kind)}]
+scripts/k8s-up.sh
+scripts/apisix-smoke.sh
+scripts/skywalking-smoke.sh
+scripts/istio-smoke.sh
+scripts/k8s-smoke.sh
+scripts/experiments.sh      # Phase 7, ~55 min
+\end{lstlisting}
+
+The unit tests (Vitest for NestJS, pytest for the worker) run beside the code. For
+example, package-service passes 14 of 14.
+
+% =====================================================
+\section{Usage and Demonstration}
+
+\subsection{Demonstration Script}
+\begin{enumerate}
+  \item Register two agencies and show that neither sees the other's data.
+  \item Create and publish a package as one agency.
+  \item Book it from the public portal, then show the booking and its notification.
+  \item Show the pods on Kubernetes and call the APIs through APISIX (401, 429).
+  \item Open SkyWalking and follow the booking trace end to end.
+  \item Show the sidecars, STRICT mTLS and the 90/10 canary.
+  \item Inject a delay and an abort with the \texttt{x-fault} header.
+  \item Present Tables~\ref{tab:reads} and~\ref{tab:bookings}.
+  \item Open the AKS deployment over HTTPS.
+\end{enumerate}
+
+\screenshot{portal.png}{Customer portal: published packages}
+\screenshot{skywalking-trace.png}{SkyWalking trace of one booking}
+\screenshot{skywalking-topology.png}{SkyWalking service topology}
+
+% =====================================================
+\section{Limitations and Future Work}
+\label{sec:limits}
+
+\subsection{Limitations}
+\begin{itemize}
+  \item One AKS node and one replica per service: no high availability.
+  \item PostgreSQL and Redis run in the cluster instead of as managed Azure services.
+  \item Package images are URLs. Azure Blob Storage is not used.
+  \item The Let's Encrypt certificate is not renewed automatically (90 days).
+  \item The \texttt{x-fault} header must be stripped at the gateway before a public launch.
+  \item The front end keeps the JWT in \texttt{localStorage}. An httpOnly cookie
+  set by a backend-for-frontend would be safer.
+  \item The experiments ran on a single laptop node (Section 5.5).
+\end{itemize}
+
+\subsection{Future Work}
+Possible extensions include a managed database and cache, Horizontal Pod Autoscalers
+with several nodes, cert-manager for automatic renewal, CI/CD with GitHub Actions,
+per-pod upstream discovery in APISIX, Blob Storage for images, retuned mesh
+timeouts (about 1\,s per try), and repeating the experiments on dedicated cloud nodes.
+
+% =====================================================
+\section{Conclusion}
+TravelCloud shows that one product can pass through every layer of a cloud-native
+platform without being rewritten: containers, Kubernetes, a gateway, tracing, a
+service mesh and a public cloud. Each layer was added with a script and verified
+with an automated smoke test. The experiments show that a service mesh is neither
+free nor automatically helpful. Its retries removed most transient errors, close to
+the theoretical $p^{3}$. But it cost latency and throughput on a constrained node.
+And a timeout shorter than the real delay turned slow requests into failures. The
+mesh's resilience features help only when their settings are derived from measured
+latency.
+
+\begin{thebibliography}{9}
+\bibitem{k8s} The Kubernetes Authors, \emph{Kubernetes Documentation}.
+\url{https://kubernetes.io/docs/}
+\bibitem{istio} Istio Authors, \emph{Istio Documentation: Traffic Management and Security}.
+\url{https://istio.io/latest/docs/}
+\bibitem{apisix} Apache Software Foundation, \emph{Apache APISIX Documentation}.
+\url{https://apisix.apache.org/docs/}
+\bibitem{skywalking} Apache Software Foundation, \emph{Apache SkyWalking Documentation}.
+\url{https://skywalking.apache.org/docs/}
+\bibitem{pgrls} PostgreSQL Global Development Group, \emph{Row Security Policies},
+PostgreSQL 17 Documentation. \url{https://www.postgresql.org/docs/17/ddl-rowsecurity.html}
+\bibitem{k6} Grafana Labs, \emph{k6 Documentation}. \url{https://grafana.com/docs/k6/}
+\bibitem{aks} Microsoft, \emph{Azure Kubernetes Service Documentation}.
+\url{https://learn.microsoft.com/azure/aks/}
+\bibitem{acme} Internet Security Research Group, \emph{Let's Encrypt: Challenge Types}.
+\url{https://letsencrypt.org/docs/challenge-types/}
+\bibitem{nest} NestJS, \emph{NestJS Documentation}. \url{https://docs.nestjs.com/}
+\end{thebibliography}
+
+\appendix
+\section{Project Structure}
+\begin{lstlisting}
+apps/web/                 Next.js front end
+services/
+  agency-service/         NestJS, tenants, auth
+  package-service/        NestJS, packages, seats
+  booking-service/        NestJS, bookings
+  notification-service/   FastAPI + Redis worker
+infrastructure/
+  docker/                 Dockerfiles, Compose
+  kubernetes/base/        manifests
+  kubernetes/overlays/    local (kind), aks
+  apisix/                 Helm values, routes
+  skywalking/             Helm values
+  istio/                  install, mesh policies
+  azure/                  AKS values, TLS Job
+scripts/                  up, smoke, experiments
+tests/                    isolation, tracing, k6
+docs/evidence/            outputs per phase
+\end{lstlisting}
+
+\section{Example Mesh Policy}
+\begin{lstlisting}[caption={Read route of the package VirtualService}]
+- name: reads
+  match: [{ method: { exact: GET } }]
+  timeout: 5s
+  retries:
+    attempts: 2
+    perTryTimeout: 2s
+    retryOn: 5xx,connect-failure,refused-stream,reset
+  route:
+    - destination: { host: package-service, subset: v1 }
+      weight: 90
+    - destination: { host: package-service, subset: v2 }
+      weight: 10
+\end{lstlisting}
+
+\end{document}

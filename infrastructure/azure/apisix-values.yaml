@@ -1,0 +1,12 @@
+# AKS additions on top of infrastructure/apisix/values.yaml (helm -f both, this one last).
+# The DNS label (<label>.<region>.cloudapp.azure.com) is set by scripts/aks-up.sh with --set.
+service:
+  type: LoadBalancer
+  # Local keeps the client IP (limit-count on login counts per client, not per node).
+  externalTrafficPolicy: Local
+apisix:
+  # HTTPS on 443; the certificate is put into APISIX by infrastructure/azure/tls-job.yaml.
+  ssl: { enabled: true }
+podAnnotations:
+  # 9443 (HTTPS) also bypasses the sidecar inbound, like 9080, so APISIX sees the client IP.
+  traffic.sidecar.istio.io/excludeInboundPorts: "9080,9180,9443"

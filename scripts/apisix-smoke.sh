@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 GW=${GATEWAY_URL:-http://localhost:8080}
 API=$GW/api/v1
-k() { kubectl --context kind-travelcloud "$@"; }
+k() { kubectl --context "${KUBE_CONTEXT:-kind-travelcloud}" "$@"; }
 step() { printf '\n== %s\n' "$1"; }
 fail() { echo "FAIL: $1"; exit 1; }
 # expect <code> <method> <path> [curl args...]

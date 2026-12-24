@@ -1,0 +1,50 @@
+# HTTPS for the AKS gateway: a Let's Encrypt certificate (HTTP-01) put into APISIX as an SSL object.
+# scripts/aks-up.sh creates ConfigMap acme-config (DOMAIN, ACME_SERVER) and runs this when the site has no valid
+# certificate yet. While the Job runs, APISIX sends /.well-known/acme-challenge/* to this pod.
+# shortcut: no renewal, the certificate lasts 90 days; re-run scripts/aks-up.sh before then (or add a CronJob).
+# Let's Encrypt allows 5 certificates per week for the same name: do not loop this Job.
+apiVersion: v1
+kind: Service
+metadata: { name: acme-solver, namespace: apisix }
+spec:
+  selector: { app: acme-solver }
+  ports: [{ name: http, port: 80, targetPort: 8080 }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: apisix-tls, namespace: apisix }
+spec:
+  backoffLimit: 0 # a retry would ask Let's Encrypt for another certificate (5 per week per name)
+  template:
+    metadata: { labels: { app: acme-solver } }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: acme
+          image: neilpang/acme.sh:3.1.8
+          command: [sh, -c]
+          args:
+            - |
+              set -eu
+              # Only the status code is printed: the SSL object's response would contain the private key.
+              api() { curl -sS --fail -o /dev/null -w "$1 $2 %{http_code}\n" -X "$1" "http://apisix-admin:9180/apisix/admin/$2" \
+                        -H "X-API-KEY: $ADMIN_KEY" -H 'Content-Type: application/json' ${3:+-d "$3"}; }
+              api PUT routes/acme-challenge '{"uri": "/.well-known/acme-challenge/*", "priority": 100,
+                "upstream": {"type": "roundrobin", "pass_host": "node", "nodes": {"acme-solver.apisix.svc.cluster.local:80": 1}}}'
+              trap 'api DELETE routes/acme-challenge || true' EXIT
+              acme.sh --issue --standalone --httpport 8080 -d "$DOMAIN" --server "$ACME_SERVER" --config-home /work --cert-home /work
+              pem() { awk '{printf "%s\\n", $0}' "$1"; }
+              # The image sets LE_CONFIG_HOME=/acme.sh, which overrides --home; look in both places.
+              d=$(dirname "$(find /work /acme.sh -path "*${DOMAIN}_ecc/fullchain.cer" 2>/dev/null | head -1)")
+              api PUT ssls/travelcloud "{\"snis\": [\"$DOMAIN\"], \"cert\": \"$(pem "$d/fullchain.cer")\", \"key\": \"$(pem "$d/$DOMAIN.key")\"}"
+          envFrom: [{ configMapRef: { name: acme-config } }]
+          env:
+            - name: ADMIN_KEY
+              valueFrom: { secretKeyRef: { name: apisix-admin-credentials, key: admin } }
+          ports: [{ containerPort: 8080 }]
+          volumeMounts: [{ name: work, mountPath: /work }]
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { cpu: 500m, memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      volumes:
+        - { name: work, emptyDir: {} }
