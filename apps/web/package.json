@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
+    "@nestjs/observe": "^0.3.32",
     "axios": "^1.22.0",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.2",

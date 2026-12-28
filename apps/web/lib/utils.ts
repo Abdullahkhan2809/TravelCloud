@@ -6,6 +6,10 @@ export function money(amount: string | number, currency = 'PKR') {
   }).format(Number(amount));
 }
 
+/** Unsplash photo by id, for the landing page imagery (allowed in next.config.ts images.remotePatterns). */
+export const photo = (id: string, w = 1600) =>
+  `https://images.unsplash.com/photo-${id}?w=${w}&q=75&auto=format&fit=crop`;
+
 export function date(value: string) {
   return new Date(value).toLocaleDateString('en', {
     day: 'numeric',

@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import { Search, ShieldCheck, Ticket } from 'lucide-react';
+import { photo } from '@/lib/utils';
 
 const STEPS = [
   {
@@ -43,6 +45,15 @@ export default function HowItWorks() {
             </li>
           ))}
         </ol>
+        <div className="relative mt-10 aspect-[21/9] overflow-hidden rounded-[2rem]">
+          <Image
+            src={photo('1530521954074-e64f6810b32d', 1600)}
+            alt="Traveller waiting at an airport gate"
+            fill
+            sizes="(min-width: 1152px) 1152px, 100vw"
+            className="object-cover"
+          />
+        </div>
       </div>
     </section>
   );

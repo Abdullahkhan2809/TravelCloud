@@ -8,6 +8,8 @@ const to = (env: string, fallback: string, resource: string) =>
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Landing page photos (lib/utils.ts photo()).
+  images: { remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }] },
   async rewrites() {
     return [
       { source: "/api/v1/auth/:path*", destination: to("AGENCY_SERVICE_URL", "http://localhost:3001", "auth") },

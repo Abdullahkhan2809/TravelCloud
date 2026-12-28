@@ -1,6 +1,8 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import ArrowPill from '@/components/ui/ArrowPill';
 import TornEdge from '@/components/ui/TornEdge';
+import { photo } from '@/lib/utils';
 
 // "For travel agencies" band: sends agencies to sign up or sign in.
 export default function CTA() {
@@ -9,6 +11,7 @@ export default function CTA() {
       id="agencies"
       className="relative scroll-mt-8 overflow-hidden bg-horizon px-5 py-28 text-center text-white sm:px-8"
     >
+      <Image src={photo('1476514525535-07fb3b4ae5f1')} alt="" fill sizes="100vw" className="object-cover" />
       <TornEdge top className="text-horizon" />
       <span className="absolute inset-0 bg-gradient-to-b from-horizon/90 via-horizon/50 to-horizon-deep/70" />
       <div className="relative mx-auto max-w-3xl">

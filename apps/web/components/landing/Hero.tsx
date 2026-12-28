@@ -1,13 +1,23 @@
+import Image from 'next/image';
 import { ArrowRight, Search } from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 import ArrowPill from '@/components/ui/ArrowPill';
 import TornEdge from '@/components/ui/TornEdge';
+import { photo } from '@/lib/utils';
 
-// Landing hero: sky gradient, serif headline, destination search.
+// Landing hero: mountain photo under a sky gradient, serif headline, destination search.
 export default function Hero() {
   return (
     <section className="relative flex min-h-[42rem] flex-col overflow-hidden bg-horizon text-white">
-      <span className="absolute inset-0 bg-gradient-to-b from-horizon-deep via-horizon to-sky-wash" />
+      <Image
+        src={photo('1506905925346-21bda4d32df4', 2000)}
+        alt="Snowy mountain peaks above the clouds"
+        fill
+        preload
+        sizes="100vw"
+        className="object-cover"
+      />
+      <span className="absolute inset-0 bg-gradient-to-b from-horizon-deep/80 via-horizon/40 to-sky-wash/70" />
 
       <Navbar overlay />
 

@@ -1,4 +1,14 @@
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import TornEdge from '@/components/ui/TornEdge';
+import { photo } from '@/lib/utils';
+
+const STYLES = [
+  { label: 'Mountains', id: '1551632811-561732d1e306', className: 'lg:row-span-2' },
+  { label: 'Culture', id: '1528164344705-47542687000d', className: '' },
+  { label: 'Coast', id: '1570077188670-e3a8d69ac5ff', className: '' },
+];
 
 const TICKER = [
   'We are explorers making every trip unforgettable',
@@ -8,7 +18,7 @@ const TICKER = [
   'Book in three steps',
 ];
 
-// Staggered serif "Find your Perfect Trip", then a ticker band.
+// Staggered serif "Find your Perfect Trip", trip-style photos, then a ticker band.
 export default function Intro() {
   return (
     <section className="relative bg-white pt-16 pb-24 sm:pt-24">
@@ -23,6 +33,28 @@ export default function Intro() {
           <span className="sm:ml-auto">Trip</span>
         </span>
       </h2>
+      <div className="mx-auto mt-14 grid max-w-6xl auto-rows-[16rem] gap-4 px-5 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1.2fr_1fr]">
+        {STYLES.map((s) => (
+          <Link
+            key={s.label}
+            href="/packages"
+            className={`group relative overflow-hidden rounded-[2rem] ${s.className}`}
+          >
+            <Image
+              src={photo(s.id, 1000)}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none"
+            />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+            <span className="absolute right-5 bottom-5 left-5 flex items-center justify-between text-2xl font-semibold text-white">
+              {s.label}
+              <ArrowUpRight className="size-10 rounded-full bg-white/20 p-2 backdrop-blur" aria-hidden />
+            </span>
+          </Link>
+        ))}
+      </div>
       <div className="relative mt-20">
         <div className="overflow-hidden bg-ink py-4 text-white">
           <p
