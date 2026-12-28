@@ -1,3 +1,5 @@
+import { Item, Line, Stagger } from './motion';
+
 const QUESTIONS = [
   {
     q: 'Who runs the trips?',
@@ -23,27 +25,34 @@ export default function FAQ() {
       id="faq"
       className="mx-auto max-w-6xl scroll-mt-8 px-5 py-24 sm:px-8"
     >
-      <h2 className="text-center font-display text-5xl leading-none tracking-tight sm:text-7xl">
-        Travel questions,
-        <br />
-        answered
-      </h2>
-      <div className="mt-14 grid gap-3 md:grid-cols-2">
+      <Stagger
+        as="h2"
+        className="text-center font-display text-5xl leading-none tracking-tight sm:text-7xl"
+      >
+        <Line>Travel questions,</Line>
+        <Line>answered</Line>
+      </Stagger>
+      <Stagger
+        gap={0.08}
+        className="mt-14 grid items-start gap-3 md:grid-cols-2"
+      >
         {QUESTIONS.map(({ q, a }) => (
-          <details key={q} className="group rounded-2xl bg-paper p-5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-              {q}
-              <span
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-xl transition group-open:rotate-45"
-                aria-hidden
-              >
-                +
-              </span>
-            </summary>
-            <p className="mt-3 text-ink/70">{a}</p>
-          </details>
+          <Item key={q}>
+            <details className="group rounded-2xl bg-paper p-5 transition-colors duration-300 hover:bg-cream open:bg-white open:shadow-lg open:shadow-horizon-deep/10">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
+                {q}
+                <span
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-xl transition duration-300 group-open:rotate-45 group-open:bg-horizon-deep group-open:text-white"
+                  aria-hidden
+                >
+                  +
+                </span>
+              </summary>
+              <p className="mt-3 text-ink/70">{a}</p>
+            </details>
+          </Item>
         ))}
-      </div>
+      </Stagger>
     </section>
   );
 }

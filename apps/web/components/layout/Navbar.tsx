@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import ArrowPill from "@/components/ui/ArrowPill";
 
@@ -29,7 +29,27 @@ export default function Navbar({ overlay = false }: { overlay?: boolean }) {
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const { scrollYProgress } = useScroll();
+  // Landing only: the section on screen keeps the nav pill, so the bar follows the reader.
+  const [active, setActive] = useState<string | null>(null);
   useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 24));
+  useEffect(() => {
+    if (!overlay) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          const href = `/#${e.target.id}`;
+          setActive((a) => (e.isIntersecting ? href : a === href ? null : a));
+        }),
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    NAV.forEach((n) => {
+      const el = n.href.startsWith("/#") && document.getElementById(n.href.slice(2));
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [overlay]);
+  const current = hovered ?? active;
 
   const light = overlay && !scrolled;
   const bar = scrolled ? "bg-white/85 py-3 text-ink shadow-sm shadow-horizon-deep/10 backdrop-blur-md" : `py-5 ${light ? "text-white" : "text-ink"}`;
@@ -50,9 +70,10 @@ export default function Navbar({ overlay = false }: { overlay?: boolean }) {
                 onMouseEnter={() => setHovered(n.href)}
                 onFocus={() => setHovered(n.href)}
                 onBlur={() => setHovered(null)}
+                aria-current={active === n.href ? "location" : undefined}
                 className="relative rounded-full px-4 py-1.5 text-sm focus-visible:outline-none"
               >
-                {hovered === n.href && (
+                {current === n.href && (
                   <motion.span layoutId="nav-hover" className={`absolute inset-0 rounded-full ${hoverFill}`} transition={{ type: "spring", stiffness: 420, damping: 34 }} />
                 )}
                 <span className="relative">{n.label}</span>
@@ -70,6 +91,9 @@ export default function Navbar({ overlay = false }: { overlay?: boolean }) {
             <ArrowPill href="/packages">Find a trip</ArrowPill>
           </div>
         </div>
+        {overlay && scrolled && (
+          <motion.span aria-hidden style={{ scaleX: scrollYProgress }} className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-horizon" />
+        )}
       </header>
     </div>
   );

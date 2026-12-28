@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "@/components/layout/Sidebar";
 import Topbar from "@/components/layout/Topbar";
 import { useSession } from "@/lib/auth/session";
 
+// Dark frame around one rounded cream panel; navigation lives in the top bar.
 export default function Layout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const session = useSession();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (session === null) router.replace("/login");
@@ -19,10 +17,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   if (!session) return null;
 
   return (
-    <div className="flex min-h-screen bg-ink">
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <div className="min-w-0 flex-1 overflow-x-clip bg-gradient-to-br from-[#f1efe9] via-cream to-[#f1e6c4] p-4 sm:p-7 lg:rounded-l-[2rem]">
-        <Topbar session={session} onMenu={() => setMobileOpen(true)} />
+    <div className="min-h-screen bg-ink p-2 sm:p-3">
+      <div className="min-h-[calc(100vh-1rem)] overflow-x-clip  bg-gradient-to-br from-[#f1efe9] via-cream to-[#f1e6c4] p-4 sm:min-h-[calc(100vh-1.5rem)] sm:rounded-[2rem] sm:p-7">
+        <Topbar session={session} />
         <main className="mx-auto mt-6 max-w-7xl">{children}</main>
       </div>
     </div>
